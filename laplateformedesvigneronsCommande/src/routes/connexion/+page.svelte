@@ -2,6 +2,7 @@
 	import Icon from '@iconify/svelte';
 	import { enhance } from '$app/forms';
 	import Input from '$lib/components/Input.svelte';
+	import { page } from '$app/state';
 
 	let { data, form } = $props();
 
@@ -22,6 +23,11 @@
 			<h1 class="mb-12 text-center text-3xl font-bold text-base-content">Se connecter</h1>
 
 			<form method="POST" action="?/login" novalidate use:enhance class="space-y-8">
+				<input
+					type="hidden"
+					name="redirectTo"
+					value={page.url.searchParams.get('redirectTo') || ''}
+				/>
 				{#if form?.error && !form?.errors}
 					<div class="mb-4 alert py-2 text-sm alert-error">
 						<span>{form.error}</span>

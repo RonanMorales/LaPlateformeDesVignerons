@@ -76,8 +76,14 @@ export const actions = {
             maxAge: 60 * 60 * 24 // 1 jour
         });
 
+        const redirectTo = data.get('redirectTo')?.toString();
+
         if (user.role === 'ADMIN') {
-            throw redirect(303, '/admin');
+            throw redirect(303, redirectTo?.startsWith('/admin') ? redirectTo : '/admin');
+        }
+
+        if (redirectTo && redirectTo.startsWith('/')) {
+            throw redirect(303, redirectTo);
         }
 
         throw redirect(303, '/');

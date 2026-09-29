@@ -2,10 +2,12 @@ import { redirect } from '@sveltejs/kit';
 import sql from '$lib/server/db';
 import jwt from 'jsonwebtoken';
 import { env } from '$env/dynamic/private';
-import { initCron, initCronCommandes } from '$lib/server/cron';
+import { initCron, initCronCommandes, initCronPaniers } from '$lib/server/cron';
 
 initCron();
 initCronCommandes();
+initCronPaniers();
+// testerMailsRelance();
 
 export async function handle({ event, resolve }) {
     let protocol = event.url.protocol;
@@ -52,7 +54,7 @@ export async function handle({ event, resolve }) {
     const url = event.url.pathname;
 
     if (url.startsWith('/admin') && user?.role !== 'ADMIN') {
-        throw redirect(303, '/connexion');
+        throw redirect(303, `/connexion?redirectTo=${url}`);
     }
 
     if (
@@ -66,7 +68,7 @@ export async function handle({ event, resolve }) {
     }
 
     if ((url.startsWith('/panier') || url.startsWith('/favoris') || url.startsWith('/compte')) && !user) {
-        throw redirect(303, '/connexion');
+        throw redirect(303, `/connexion?redirectTo=${url}`);
     }
 
     return await resolve(event);
