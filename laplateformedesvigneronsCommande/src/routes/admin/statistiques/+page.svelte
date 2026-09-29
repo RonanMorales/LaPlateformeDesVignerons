@@ -1,17 +1,17 @@
 <script>
 	import Icon from '@iconify/svelte';
-	let { data } = $props();
+	import { enhance } from '$app/forms';
+
+	let { data, form } = $props();
 
 	let ongletActif = $state('performance');
 
-	// États de déploiement des accordéons (Svelte 5)
 	let produitDeplieId = $state(null);
 	let clientDeplieEmail = $state(null);
 
-	// 🎯 APPORT : Mode d'affichage au sein de l'onglet panier ('produits' ou 'clients')
 	let vuePanierMode = $state('produits');
 
-	const s = data.stats;
+	let s = $derived(data.stats);
 
 	let totalBouteillesEnAttente = $derived(
 		s?.paniersProduits?.reduce((acc, curr) => acc + Number(curr.quantite_dans_paniers), 0) || 0
@@ -21,12 +21,10 @@
 		produitDeplieId = produitDeplieId === id ? null : id;
 	}
 
-	// 🎯 APPORT : Bascule de l'accordéon client
 	function toggleClient(email) {
 		clientDeplieEmail = clientDeplieEmail === email ? null : email;
 	}
 
-	// 🎯 APPORT : Calculateur dynamique du temps d'activité du panier
 	function calculerDureePanier(dateString) {
 		if (!dateString) return 'Délai inconnu';
 		const debut = new Date(dateString);
@@ -51,7 +49,8 @@
 				href="/admin"
 				class="btn gap-2 rounded-xl text-base-content/70 btn-ghost btn-sm hover:text-primary"
 			>
-				<Icon icon="material-symbols:arrow-back-rounded" width="20" /> Tableau de bord
+				<Icon icon="material-symbols:arrow-back-rounded" width="20" />
+				Tableau de bord
 			</a>
 		</div>
 
@@ -66,6 +65,21 @@
 				</p>
 			</div>
 		</header>
+
+		{#if form?.message}
+			<div
+				class="alert rounded-2xl border-none bg-[#41C951] text-sm alert-success text-white shadow-sm"
+			>
+				<Icon icon="material-symbols:check-circle-outline-rounded" width="24" />
+				<span>{form.message}</span>
+			</div>
+		{/if}
+		{#if form?.error}
+			<div class="alert rounded-2xl border-none text-sm alert-error text-white shadow-sm">
+				<Icon icon="material-symbols:error-outline-rounded" width="24" />
+				<span>{form.error}</span>
+			</div>
+		{/if}
 
 		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
 			<div
@@ -214,6 +228,7 @@
 						</table>
 					</div>
 				</div>
+
 				<div class="card h-fit rounded-3xl border bg-white p-6 shadow-sm">
 					<h2 class="mb-4 flex items-center gap-1.5 text-base font-bold text-gray-800">
 						<Icon icon="material-symbols:pie-chart-outline-rounded" class="text-primary" /> Répartition
@@ -290,6 +305,7 @@
 						</table>
 					</div>
 				</div>
+
 				<div class="space-y-6 lg:col-span-1">
 					<div class="card rounded-3xl border bg-white p-5 shadow-sm">
 						<h3
@@ -317,6 +333,7 @@
 							</div>
 						</div>
 					</div>
+
 					<div class="card rounded-3xl border bg-white p-5 shadow-sm">
 						<h3
 							class="mb-4 flex items-center gap-1.5 text-sm font-bold tracking-wide text-gray-800 uppercase"
@@ -373,6 +390,7 @@
 						</table>
 					</div>
 				</div>
+
 				<div class="card overflow-hidden rounded-3xl border bg-white shadow-sm">
 					<div class="flex items-center gap-2 border-b p-5 font-bold text-gray-800">
 						<Icon icon="material-symbols:search-off-rounded" class="text-error" width="20" /> Recherches
@@ -394,7 +412,7 @@
 										<td class="text-center"
 											><span
 												class="badge-error/10 badge rounded-lg px-2.5 py-2 font-bold text-error"
-												>{r.occurrence} fois demandé</span
+												>{r.occurrence} fois demandée</span
 											></td
 										>
 									</tr>
@@ -422,8 +440,7 @@
 							icon="material-symbols:inventory-2-outline-rounded"
 							class="text-primary"
 							width="22"
-						/>
-						Analyse en Temps Réel des Intentions d'Achat
+						/> Analyse en Temps Réel des Intentions d'Achat
 					</div>
 					<div class="join rounded-xl border bg-white p-0.5 shadow-sm">
 						<button
@@ -562,7 +579,8 @@
 												icon="material-symbols:shopping-cart-off-outline"
 												class="mx-auto mb-2 opacity-30"
 												width="36"
-											/> Aucun produit n'est actuellement stocké dans les paniers des clients.
+											/>
+											Aucun produit n'est actuellement stocké dans les paniers des clients.
 										</td>
 									</tr>
 								{/each}
@@ -626,12 +644,43 @@
 												<div
 													class="mx-auto max-w-3xl space-y-3 rounded-2xl border border-base-200/60 bg-white p-5 shadow-inner"
 												>
-													<p
-														class="mb-2 flex items-center gap-1 text-[10px] font-bold tracking-widest text-gray-400 uppercase"
-													>
-														<Icon icon="mdi:format-list-bulleted" class="text-primary" width="16" />
-														Composition actuelle du panier de cet établissement
-													</p>
+													<div class="mb-2 flex flex-wrap items-center justify-between gap-4">
+														<p
+															class="flex items-center gap-1 text-[10px] font-bold tracking-widest text-gray-400 uppercase"
+														>
+															<Icon
+																icon="mdi:format-list-bulleted"
+																class="text-primary"
+																width="16"
+															/> Composition actuelle du panier de cet établissement
+														</p>
+														<!-- MODIFICATION ICI : Utilisation de cancel() dans use:enhance -->
+														<form
+															method="POST"
+															action="?/viderPanierClient"
+															use:enhance={({ cancel }) => {
+																if (
+																	!confirm(
+																		'Confirmez-vous la suppression totale de ce panier client ?'
+																	)
+																) {
+																	cancel();
+																	return;
+																}
+																return async ({ update }) => {
+																	await update({ reset: false });
+																};
+															}}
+														>
+															<input type="hidden" name="id_panier" value={cart.id_panier} />
+															<button
+																type="submit"
+																class="btn btn-outline btn-xs btn-error hover:text-white"
+															>
+																<Icon icon="mdi:delete-sweep-outline" width="14" /> Vider ce panier
+															</button>
+														</form>
+													</div>
 
 													<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
 														{#each articlesDuClient as art}
@@ -656,7 +705,7 @@
 																</div>
 																<span
 																	class="badge shrink-0 bg-neutral font-mono font-bold text-white"
-																	>× {art.quantite}</span
+																	>x {art.quantite}</span
 																>
 															</div>
 														{/each}
@@ -672,7 +721,8 @@
 												icon="material-symbols:shopping-cart-off-outline"
 												class="mx-auto mb-2 opacity-30"
 												width="36"
-											/> Aucun panier professionnel identifié pour le moment.
+											/>
+											Aucun panier professionnel identifié pour le moment.
 										</td>
 									</tr>
 								{/each}

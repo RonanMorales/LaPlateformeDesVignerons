@@ -1,6 +1,5 @@
-// src/routes/admin/statistiques/+page.server.js
 import sql from '$lib/server/db.js';
-import { redirect } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals }) {
@@ -109,15 +108,15 @@ export async function load({ locals }) {
         `;
 
         const activeCartsQuery = sql`
-    SELECT u.email, pan.id_panier, pan.mis_a_jour_le,
-           SUM(lp.quantite) as total_bouteilles,
-           SUM(lp.total_ht) as total_ht
-    FROM panier pan
-    JOIN utilisateur u ON pan.id_client = u.id_utilisateur
-    JOIN ligne_panier lp ON pan.id_panier = lp.id_panier
-    GROUP BY u.email, pan.id_panier, pan.mis_a_jour_le
-    ORDER BY pan.mis_a_jour_le DESC
-`;
+            SELECT u.email, pan.id_panier, pan.mis_a_jour_le,
+                   SUM(lp.quantite) as total_bouteilles,
+                   SUM(lp.total_ht) as total_ht
+            FROM panier pan
+            JOIN utilisateur u ON pan.id_client = u.id_utilisateur
+            JOIN ligne_panier lp ON pan.id_panier = lp.id_panier
+            GROUP BY u.email, pan.id_panier, pan.mis_a_jour_le
+            ORDER BY pan.mis_a_jour_le DESC
+        `;
 
         const [
             kpis, topVentes, alertesStock, fraisPort, suiviFtp,
@@ -147,6 +146,33 @@ export async function load({ locals }) {
 
     } catch (error) {
         console.error("Erreur d'extraction des statistiques :", error);
-        return { error: "Impossible de générer le registre analytique." };
+        return { error: "Impossible de gérer le registre analytique." };
     }
 }
+
+/** @type {import('./$types').Actions} */
+export const actions = {
+    viderPanierClient: async ({ request, locals }) => {
+        if (!locals.user || locals.user.role !== 'ADMIN') {
+            return fail(403, { error: 'Non autorisé' });
+        }
+
+        const data = await request.formData();
+        const idPanier = data.get('id_panier');
+
+        if (!idPanier) {
+            return fail(400, { error: 'Identifiant de panier manquant.' });
+        }
+
+        try {
+            await sql.begin(async (tx) => {
+                await tx`DELETE FROM ligne_panier WHERE id_panier = ${idPanier}`;
+                await tx`DELETE FROM panier WHERE id_panier = ${idPanier}`;
+            });
+            return { message: 'Le panier de ce client a été vidé avec succès.' };
+        } catch (error) {
+            console.error("Erreur suppression panier :", error);
+            return fail(500, { error: 'Erreur technique lors de la suppression du panier.' });
+        }
+    }
+};
