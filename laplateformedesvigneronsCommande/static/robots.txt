@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+
+Disallow: /admin/
+Disallow: /panier
+Disallow: /favoris
+Disallow: /compte
+
+Sitemap: https://www.commande.laplateformedesvignerons.com/sitemap.xml
