@@ -4,6 +4,7 @@ import { ajouterProduitAuPanier } from '$lib/server/panier';
 import { boutonFavoris } from '$lib/server/favoris';
 import { CodeTarif } from '$lib/constants.js';
 import { sendEmail } from '$lib/server/mailer';
+import { emailDemandeReassort } from '$lib/server/email';
 import { env } from '$env/dynamic/private';
 
 export async function load({ params, locals }) {
@@ -98,29 +99,9 @@ export const actions = {
             `;
             const [prod] = await sql`SELECT nom FROM produit WHERE numero_produit = ${numero_produit}`;
 
-            const html = `
-                <div style="font-family: sans-serif; line-height: 1.6; color: #333;">
-                    <h2 style="color: #5C1230; border-bottom: 2px solid #5C1230; padding-bottom: 8px;">
-                        Nouvelle demande de réassort
-                    </h2>
-                    <p><strong>Compte Client :</strong> ${user.email}</p>
-                    <p><strong>Produit demandé :</strong> ${prod?.nom || 'Référence inconnue'} (Réf: #${numero_produit})</p>
-                    <p><strong>Quantité souhaitée :</strong> <span style="font-size: 16px; font-weight: bold; color: #5C1230;">${quantite} bouteilles</span></p>
-                    <p><strong>Date de livraison max souhaitée :</strong> ${new Date(date).toLocaleDateString('fr-FR')}</p>
-                    <hr style="border: none; border-top: 1px dashed #ccc; margin: 20px 0;">
-                    <p><strong>Message ou consigne du professionnel :</strong></p>
-                    <blockquote style="background: #f9f9f9; border-left: 4px solid #5C1230; padding: 12px; italic; color: #555;">
-                        "${message?.trim() || 'Aucun message particulier laissé par le client.'}"
-                    </blockquote>
-                </div>
-            `;
-
             try {
-                await sendEmail({
-                    to: env.SMTP_USER,
-                    subject: `Demande Réassort : ${prod?.nom || 'Produit #' + numero_produit} - ${quantite} bouteilles`,
-                    html
-                });
+                const mailOptions = await emailDemandeReassort(user.email, prod?.nom, numero_produit, quantite, date, message);
+                await sendEmail(mailOptions);
             } catch (mailError) {
                 console.error("Erreur lors de l'envoi de l'e-mail de réassort :", mailError);
             }

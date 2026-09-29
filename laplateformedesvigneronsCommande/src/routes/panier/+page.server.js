@@ -1,7 +1,7 @@
 import sql from '$lib/server/db';
 import { redirect, fail } from '@sveltejs/kit';
 import { sendEmail } from '$lib/server/mailer';
-import { env } from '$env/dynamic/private';
+import { nouvelleCommande } from '$lib/server/email';
 import { calculerFraisLivraison } from '$lib/utils/frais.js';
 import { CodeTarif } from '$lib/constants';
 
@@ -246,7 +246,8 @@ export const actions = {
         const user = locals.user;
         if (!user) return fail(401);
         const formData = await request.formData();
-        const commentaire = formData.get('commentaire') || '';
+        const commentaireValue = formData.get('commentaire');
+        const commentaire = typeof commentaireValue === 'string' ? commentaireValue : '';
 
         try {
             const cartItems = await sql`
@@ -349,16 +350,10 @@ export const actions = {
                 return { success: true, numeroCommande: commande.numero_commande, montantTotal, montantRemiseCompte: montantRemiseCompteTotal };
             });
 
-            const html = `
-                <h1>Nouvelle Commande n° ${result.numeroCommande}</h1>
-                <p><strong>Client :</strong> ${user.email}</p>
-                <p><strong>Montant Total :</strong> ${Number(result.montantTotal).toFixed(2)} € HT</p>
-                <p><strong>Remise de compte incluse :</strong> ${Number(result.montantRemiseCompte).toFixed(2)} €</p>
-                <p><strong>Commentaire :</strong> ${commentaire || 'Aucun'}</p>
-            `;
 
             try {
-                await sendEmail({ to: env.SMTP_USER, subject: `Nouvelle commande : ${user.email} - n° ${result.numeroCommande}`, html });
+                const mailOptions = await nouvelleCommande(user.email, result, commentaire);
+                await sendEmail(mailOptions);
             } catch (mailError) {
                 console.error("Erreur envoi mail :", mailError);
             }

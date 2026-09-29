@@ -1,29 +1,30 @@
 import { fail } from '@sveltejs/kit';
 import { sendEmail } from '$lib/server/mailer';
-import { env } from '$env/dynamic/private';
+import { nouvelleInscription } from '$lib/server/email';
 
 export const actions = {
     default: async ({ request }) => {
         const data = await request.formData();
         const sameAddress = data.get('sameAddress') === 'true';
+        const toStringValue = (value) => value == null ? '' : String(value);
 
         const fields = {
-            entreprise: data.get('entreprise'),
-            email: data.get('email'),
-            telephone: data.get('telephone'),
-            jours: data.get('jours_reception'),
-            debut: data.get('horaire_debut'),
-            fin: data.get('horaire_fin'),
-            email_facturation: data.get('email_facturation'),
-            f_adresse: data.get('f_adresse'),
-            f_cp: data.get('f_cp'),
-            f_ville: data.get('f_ville'),
-            l_adresse: data.get('l_adresse'),
-            l_cp: data.get('l_cp'),
-            l_ville: data.get('l_ville'),
-            commentaire: data.get('commentaire'),
-            cgv: data.get('cgv'),
-            typeEtablissement: data.get('etablissement')
+            entreprise: toStringValue(data.get('entreprise')),
+            email: toStringValue(data.get('email')),
+            telephone: toStringValue(data.get('telephone')),
+            jours: toStringValue(data.get('jours_reception')),
+            debut: toStringValue(data.get('horaire_debut')),
+            fin: toStringValue(data.get('horaire_fin')),
+            email_facturation: toStringValue(data.get('email_facturation')),
+            f_adresse: toStringValue(data.get('f_adresse')),
+            f_cp: toStringValue(data.get('f_cp')),
+            f_ville: toStringValue(data.get('f_ville')),
+            l_adresse: toStringValue(data.get('l_adresse')),
+            l_cp: toStringValue(data.get('l_cp')),
+            l_ville: toStringValue(data.get('l_ville')),
+            commentaire: toStringValue(data.get('commentaire')),
+            cgv: toStringValue(data.get('cgv')),
+            typeEtablissement: toStringValue(data.get('etablissement'))
         };
 
         if (sameAddress) {
@@ -61,32 +62,9 @@ export const actions = {
             return fail(400, { errors, values: fields });
         }
 
-        const html = `
-            <div style="font-family: sans-serif; line-height: 1.6; color: #333;">
-                <h2 style="color: #5C1230;">Nouvelle demande d'inscription</h2>
-                <p><strong>Entreprise :</strong> ${fields.entreprise}</p>
-                <p><strong>Email :</strong> ${fields.email}</p>
-                <p><strong>Téléphone :</strong> ${fields.telephone}</p>
-                <p><strong>Type d'établissement :</strong> ${fields.typeEtablissement}</p>
-                <hr>
-                <h3>Facturation</h3>
-                <p><strong>Email de facturation :</strong> ${fields.email_facturation}</p>
-                <p>${fields.f_adresse}, ${fields.f_cp} ${fields.f_ville}</p>
-                <hr>
-                <h3>Livraison</h3>
-                <p>${fields.l_adresse}, ${fields.l_cp} ${fields.l_ville}</p>
-                <p><strong>Jours :</strong> ${fields.jours}</p>
-                <p><strong>Créneau :</strong> ${fields.debut}h à ${fields.fin}h</p>
-                <p><strong>Commentaire :</strong> ${fields.commentaire || 'Aucun'}</p>
-            </div>
-        `;
-
         try {
-            await sendEmail({
-                to: env.SMTP_USER,
-                subject: `Nouvelle inscription : ${fields.entreprise}`,
-                html
-            });
+            const mailOptions = await nouvelleInscription(fields.entreprise, fields.email, fields.telephone, fields.typeEtablissement, fields.email_facturation, fields.f_adresse, fields.f_cp, fields.f_ville, fields.l_adresse, fields.l_cp, fields.l_ville, fields.jours, fields.debut, fields.fin, fields.commentaire);
+            await sendEmail(mailOptions);
             return { success: true, message: "Votre demande a été envoyée avec succès !" };
         } catch (error) {
             return fail(500, { error: "Une erreur est survenue lors de l'envoi de votre demande. Veuillez réessayer plus tard." });

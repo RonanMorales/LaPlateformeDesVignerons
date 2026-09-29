@@ -2,9 +2,9 @@ import sql from '$lib/server/db.js';
 import { fail, redirect } from '@sveltejs/kit';
 import { CodeTarif } from '$lib/constants.js';
 import { sendEmail } from '$lib/server/mailer.js';
+import { envoyerEmailBienvenue } from '$lib/server/email.js';
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
-import { envoyerEmailBienvenue } from '$lib/server/email.js';
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals }) {
@@ -16,8 +16,8 @@ export async function load({ locals }) {
 
 async function creeEtInviteClient(sqlClient, { email, codeTarif, tauxRemise, origin }) {
     const cleanEmail = email.trim().toLowerCase();
-
     const [existing] = await sqlClient`SELECT id_utilisateur FROM utilisateur WHERE email = ${cleanEmail}`;
+
     if (existing) {
         return { success: false, reason: `L'adresse ${cleanEmail} est déjà rattachée à un compte.` };
     }
@@ -53,9 +53,10 @@ async function creeEtInviteClient(sqlClient, { email, codeTarif, tauxRemise, ori
     `;
 
     const lienActivation = `${origin}/reset-password/${token}`;
-    await envoyerEmailBienvenue(cleanEmail, lienActivation);
 
-    return { success: true };
+    const mailOptions = await envoyerEmailBienvenue(cleanEmail, lienActivation);
+
+    return { success: true, mailOptions };
 }
 
 function parseCSVFullText(text, delimiter) {
@@ -63,10 +64,8 @@ function parseCSVFullText(text, delimiter) {
     let currentLine = [];
     let currentField = '';
     let inQuotes = false;
-
     for (let i = 0; i < text.length; i++) {
         const char = text[i];
-
         if (char === '"') {
             if (inQuotes && text[i + 1] === '"') {
                 currentField += '"';
@@ -112,11 +111,24 @@ export const actions = {
 
         try {
             let res;
+
+            // 1. Écriture en base de données (Ultra rapide, sans timeout)
             await sql.begin(async (tx) => {
                 res = await creeEtInviteClient(tx, { email, codeTarif, tauxRemise, origin: url.origin });
             });
 
             if (!res.success) return fail(400, { success: false, error: res.reason });
+
+            // 2. Envoi de l'e-mail HORS de la transaction
+            if (res.mailOptions) {
+                try {
+                    await sendEmail(res.mailOptions);
+                } catch (e) {
+                    console.error("Erreur d'envoi SMTP :", e);
+                    return { success: true, message: `Le compte pour ${email} a bien été créé, mais l'e-mail d'invitation n'a pas pu être envoyé.` };
+                }
+            }
+
             return { success: true, message: `Le compte pour ${email} a été créé avec sa remise de ${tauxRemise}%.` };
         } catch (err) {
             console.error(err);
@@ -134,12 +146,9 @@ export const actions = {
 
         try {
             const rawText = await file.text();
-
             const cleanText = rawText.replace(/^\uFEFF/, '');
-
             const premiereLigne = cleanText.split(/[\r\n]+/)[0] || '';
             const delimiter = premiereLigne.includes(';') ? ';' : ',';
-
             const parsedRows = parseCSVFullText(cleanText, delimiter);
 
             if (parsedRows.length <= 1) {
@@ -152,10 +161,8 @@ export const actions = {
                     .replace(/\s+/g, ' ')
                     .trim()
             );
-
             const emailIdx = headers.findIndex(h => h.includes('adresse mail') || h === 'email' || h === 'mail');
             const serifIdx = headers.findIndex(h => h === 'tarif');
-
             const remiseIdx = headers.findIndex(h => h.includes('remise'));
 
             if (emailIdx === -1 || serifIdx === -1) {
@@ -174,13 +181,11 @@ export const actions = {
 
                 const rawEmailField = row[emailIdx];
                 const rawTarifField = row[serifIdx];
-
                 const rawRemiseField = (remiseIdx !== -1 && row[remiseIdx] !== undefined) ? row[remiseIdx].trim() : '0';
 
                 if (!rawEmailField || !rawTarifField) continue;
 
                 const emails = rawEmailField.split(';').map(e => e.trim()).filter(Boolean);
-
                 let codeTarif = CodeTarif.PRO_FRANCO;
                 if (rawTarifField.toUpperCase().includes('REV')) {
                     codeTarif = CodeTarif.REVENDEURS_FRANCO;
@@ -191,9 +196,8 @@ export const actions = {
                 let tauxRemise = 0;
                 if (rawRemiseField && rawRemiseField !== '0' && rawRemiseField !== '') {
                     let cleanRemise = rawRemiseField.replace('%', '').trim();
-                    cleanRemise = cleanRemise.replace(',', '.'); 
+                    cleanRemise = cleanRemise.replace(',', '.');
                     let parsedPrice = parseFloat(cleanRemise) || 0;
-
                     if (parsedPrice > 0 && parsedPrice < 1) {
                         tauxRemise = parsedPrice * 100;
                     } else {
@@ -206,15 +210,24 @@ export const actions = {
                         errorsReport.push(`Ligne ${i + 1}: Adresse e-mail invalide (${email})`);
                         continue;
                     }
-
                     try {
                         let result;
+
                         await sql.begin(async (tx) => {
                             result = await creeEtInviteClient(tx, { email, codeTarif, tauxRemise, origin: url.origin });
                         });
 
                         if (result.success) {
                             successCount++;
+
+                            if (result.mailOptions) {
+                                try {
+                                    await sendEmail(result.mailOptions);
+                                } catch (e) {
+                                    console.error(`Erreur d'envoi d'e-mail pour ${email} :`, e);
+                                    errorsReport.push(`Ligne ${i + 1} (${email}): Compte créé mais échec d'envoi de l'email.`);
+                                }
+                            }
                         } else {
                             errorsReport.push(`Ligne ${i + 1} (${email}): ${result.reason}`);
                         }
@@ -232,7 +245,6 @@ export const actions = {
                     errors: errorsReport
                 }
             };
-
         } catch (err) {
             console.error('Erreur import global:', err);
             return fail(500, { success: false, error: 'Échec critique lors de l\'analyse du document.' });

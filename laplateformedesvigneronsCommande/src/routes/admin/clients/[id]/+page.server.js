@@ -1,7 +1,8 @@
 import sql from '$lib/server/db.js';
 import { fail, redirect } from '@sveltejs/kit';
 import crypto from 'crypto';
-import { envoyerEmailBienvenue } from '$lib/server/email.js';
+import { sendEmail } from '$lib/server/mailer';
+import { envoyerEmailBienvenue } from '$lib/server/email';
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ params, locals }) {
@@ -32,7 +33,7 @@ export const actions = {
     modifier: async ({ request, params }) => {
         const id = params.id;
         const data = await request.formData();
-        
+
         const email = data.get('email')?.toString().trim();
         const codeTarif = data.get('code_tarif')?.toString();
         const tauxRemise = parseFloat(data.get('taux_remise')) || 0;
@@ -48,7 +49,7 @@ export const actions = {
                 await tx`UPDATE utilisateur SET email = ${email} WHERE id_utilisateur = ${id}`;
 
                 await tx`UPDATE client SET code_tarif = ${codeTarif} WHERE id_utilisateur = ${id}`;
-                
+
                 await tx`
                     INSERT INTO remise_client_taux (id_utilisateur, taux_remise)
                     VALUES (${id}, ${tauxRemise})
@@ -116,7 +117,8 @@ export const actions = {
 
             const lienActivation = `${url.origin}/reset-password/${token}`;
 
-            await envoyerEmailBienvenue(client.email, lienActivation);
+            const mailOptions = await envoyerEmailBienvenue(client.email, lienActivation);
+            await sendEmail(mailOptions);
 
             return { success: true, message: "L'e-mail de bienvenue et d'activation a été renvoyé avec succès !" };
         } catch (err) {
