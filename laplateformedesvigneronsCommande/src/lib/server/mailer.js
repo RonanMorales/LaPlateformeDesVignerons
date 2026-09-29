@@ -1,7 +1,6 @@
 import nodemailer from 'nodemailer';
 import { env } from '$env/dynamic/private';
 
-
 const transporter = nodemailer.createTransport({
     host: env.SMTP_HOST,
     port: Number(env.SMTP_PORT),
@@ -12,18 +11,16 @@ const transporter = nodemailer.createTransport({
     },
 });
 
-export async function sendEmail({ to, subject, html }) {
+export async function sendEmail(mailOptions) {
     try {
-        const info = await transporter.sendMail({
-            from: `"Plateforme Vignerons" <${env.SMTP_USER}>`,
-            to,
-            subject,
-            html,
-        });
+        if (!mailOptions.from) {
+            mailOptions.from = `"La Plateforme Des Vignerons" <${env.SMTP_USER}>`;
+        }
+
+        const info = await transporter.sendMail(mailOptions);
         return { success: true, messageId: info.messageId };
     } catch (error) {
         console.error("Erreur Mailer Service :", error);
-
         throw error;
     }
 }
