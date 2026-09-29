@@ -59,8 +59,11 @@ export async function load({ locals, url }) {
     ORDER BY date_derniere_commande DESC
 `;
 
+    const [userPrefs] = await sql`SELECT accepte_relances FROM utilisateur WHERE id_utilisateur = ${locals.user.id}`;
+
     return {
         user: locals.user,
+        accepte_relances: userPrefs?.accepte_relances ?? true,
         commandes: commandes,
         orderedProducts: orderedProducts,
         tab
@@ -109,5 +112,18 @@ export const actions = {
     sendResetEmail: async ({ locals, url }) => {
         await requestPasswordReset(locals.user.email, url.origin);
         return { resetSent: true };
+    },
+    
+    updatePreferences: async ({ request, locals }) => {
+        if (!locals.user) return fail(401, { error: "Session expirée." });
+        const data = await request.formData();
+        const accepte = data.get('accepte_relances') === 'on';
+
+        try {
+            await sql`UPDATE utilisateur SET accepte_relances = ${accepte} WHERE id_utilisateur = ${locals.user.id}`;
+            return { success: true, message: "Préférences mises à jour." };
+        } catch (err) {
+            return fail(500, { error: "Erreur lors de la mise à jour." });
+        }
     }
 };

@@ -120,6 +120,40 @@
 							</div>
 						</form>
 					</div>
+					<div class="my-6 w-full rounded-xl bg-secondary px-6 py-3">
+						<h2 class="text-xl font-bold">Préférences de communication</h2>
+					</div>
+					<div
+						class="mx-auto max-w-md rounded-2xl border border-base-200 bg-white p-6 shadow-sm md:p-8"
+					>
+						<form
+							method="POST"
+							action="?/updatePreferences"
+							use:enhance={() => {
+								return async ({ update }) => {
+									await update({ reset: false });
+								};
+							}}
+						>
+							<div class="form-control bg-base-50 rounded-xl border border-base-200 p-4">
+								<label class="label flex cursor-pointer items-center justify-between gap-4 p-0">
+									<div>
+										<span class="text-sm font-bold text-gray-700">Rappels de panier</span>
+										<p class="mt-1 text-xs text-gray-500">
+											Recevoir un e-mail de relance pour mon panier
+										</p>
+									</div>
+									<input
+										type="checkbox"
+										name="accepte_relances"
+										checked={data.accepte_relances}
+										onchange={(e) => e.target.form.requestSubmit()}
+										class="toggle rounded-md toggle-primary"
+									/>
+								</label>
+							</div>
+						</form>
+					</div>
 				{/if}
 
 				{#if activeTab === 'commandes'}
