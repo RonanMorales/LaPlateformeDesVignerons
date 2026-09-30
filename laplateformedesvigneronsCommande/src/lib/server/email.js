@@ -113,7 +113,7 @@ export async function envoyerRelance2(email, listeArticlesHtml) {
     const mailOptions = {
         from: '"La Plateforme Des Vignerons" <contact@laplateformedesvignerons.com>',
         to: email,
-        subject: 'Votre panier va bientôt disparaitre',
+        subject: 'Dernier rappel pour votre sélection',
         html: `
         <div style="font-family: sans-serif; color: #333; max-width: 600px; margin: auto;">
             <h2 style="color: #5C1230;">Dernier rappel pour votre sélection</h2>
@@ -122,8 +122,8 @@ export async function envoyerRelance2(email, listeArticlesHtml) {
             
             ${listeArticlesHtml}
 
-            <p>Afin de libérer nos stocks pour les autres professionnels, votre sélection sera prochainement annulée et votre panier vidé.</p>
-            <p>Si vous souhaitez tout de même valider cette commande, c'est le moment !</p>
+            <p>Afin de permettre à d’autres professionnels de profiter de nos disponibilités, cette sélection sera prochainement annulée et votre panier vidé.</p>
+            <p>Si vous souhaitez conserver ces bouteilles et finaliser votre commande, c’est le moment de le faire :</p>
             <div style="text-align: center; margin: 35px 0;">
                 <a href="https://commande.laplateformedesvignerons.com/panier" style="background-color: #5C1230; color: white; padding: 14px 28px; text-decoration: none; font-weight: bold; border-radius: 8px; display: inline-block;">
                     Finaliser ma commande
