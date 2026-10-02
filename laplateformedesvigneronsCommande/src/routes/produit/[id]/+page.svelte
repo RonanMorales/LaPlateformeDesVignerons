@@ -421,6 +421,7 @@
 			</button>
 		</div>
 
+		<!-- Le reste de la page web (Produit, tarifs, etc.) -->
 		<div class="grid grid-cols-1 gap-12 lg:grid-cols-12">
 			<div class="group relative lg:col-span-4">
 				<div
@@ -499,6 +500,7 @@
 							Le prix dégressif s'appliquant sur le <strong>total de votre commande</strong> toutes bouteilles
 							confondues (hors partie épicerie, bières, cidres et softs)
 						</p>
+
 						{#if hasPromotion}
 							<div
 								class="mb-4 rounded-3xl border border-success/20 bg-success/5 p-4 text-sm text-success shadow-sm"
@@ -736,7 +738,6 @@
 <!-- ZONE D'IMPRESSION PDF (Invisible sur écran, visible à l'impression) -->
 <!-- ========================================== -->
 <div class="hidden print:flex" style="justify-content: center; width: 100%;">
-	<!-- NOTE : Padding top et bottom mis à 0, car la marge est désormais gérée par le navigateur avec @page -->
 	<div
 		id="zone-impression"
 		style="width: 210mm; min-height: 297mm; background-color: white; padding: 0 15mm; box-sizing: border-box; font-family: Arial, sans-serif; display: flex; flex-direction: column; color: black; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);"
@@ -915,12 +916,12 @@
 			</div>
 		{/if}
 
-		<!-- Grilles Tarifaires (Ajoutées exactement avec le même style strict) -->
+		<!-- Grilles Tarifaires DYNAMIQUES (Sans promotions pour l'impression PDF) -->
 		<div class="eviter-coupure" style="margin-bottom: 20px; flex-shrink: 0;">
 			<h2
 				style="font-size: 16px; font-weight: bold; color: #5C1230; text-transform: uppercase; border-bottom: 2px solid #5C1230; padding-bottom: 5px; margin: 0 0 15px 0;"
 			>
-				Grilles Tarifaires (HT)
+				Grille Tarifaire (HT)
 			</h2>
 
 			{#if user}
@@ -931,66 +932,24 @@
 						<tr style="background-color: #5C1230; color: white;">
 							<th style="padding: 10px 12px; border: 1px solid #e5e7eb;">Quantité Panachée</th>
 							<th style="padding: 10px 12px; border: 1px solid #e5e7eb; text-align: center;"
-								>Tarif PRO</th
-							>
-							<th style="padding: 10px 12px; border: 1px solid #e5e7eb; text-align: center;"
-								>Tarif REVENDEUR</th
+								>Tarif {isRevendeur ? 'REVENDEUR' : 'PRO'} (HT)</th
 							>
 						</tr>
 					</thead>
 					<tbody>
-						<tr style="background-color: #F9FAFB;">
-							<td style="padding: 10px 12px; border: 1px solid #e5e7eb; font-weight: bold;"
-								>≥ 36 bouteilles</td
-							>
-							<td
-								style="padding: 10px 12px; border: 1px solid #e5e7eb; text-align: center; font-weight: bold;"
-								>{Number(p.tarif_pro_1).toFixed(2)} € HT</td
-							>
-							<td
-								style="padding: 10px 12px; border: 1px solid #e5e7eb; text-align: center; font-weight: bold;"
-								>{Number(p.tarif_rev_1).toFixed(2)} € HT</td
-							>
-						</tr>
-						<tr>
-							<td style="padding: 10px 12px; border: 1px solid #e5e7eb; font-weight: bold;"
-								>≥ 90 bouteilles</td
-							>
-							<td
-								style="padding: 10px 12px; border: 1px solid #e5e7eb; text-align: center; font-weight: bold;"
-								>{Number(p.tarif_pro_2).toFixed(2)} € HT</td
-							>
-							<td
-								style="padding: 10px 12px; border: 1px solid #e5e7eb; text-align: center; font-weight: bold;"
-								>{Number(p.tarif_rev_2).toFixed(2)} € HT</td
-							>
-						</tr>
-						<tr style="background-color: #F9FAFB;">
-							<td style="padding: 10px 12px; border: 1px solid #e5e7eb; font-weight: bold;"
-								>≥ 150 bouteilles</td
-							>
-							<td
-								style="padding: 10px 12px; border: 1px solid #e5e7eb; text-align: center; font-weight: bold;"
-								>{Number(p.tarif_pro_3).toFixed(2)} € HT</td
-							>
-							<td
-								style="padding: 10px 12px; border: 1px solid #e5e7eb; text-align: center; font-weight: bold;"
-								>{Number(p.tarif_rev_3).toFixed(2)} € HT</td
-							>
-						</tr>
-						<tr>
-							<td style="padding: 10px 12px; border: 1px solid #e5e7eb; font-weight: bold;"
-								>≥ 360 bouteilles</td
-							>
-							<td
-								style="padding: 10px 12px; border: 1px solid #e5e7eb; text-align: center; font-weight: bold;"
-								>{Number(p.tarif_pro_4).toFixed(2)} € HT</td
-							>
-							<td
-								style="padding: 10px 12px; border: 1px solid #e5e7eb; text-align: center; font-weight: bold;"
-								>{Number(p.tarif_rev_4).toFixed(2)} € HT</td
-							>
-						</tr>
+						{#each paliers as palier, i}
+							<tr style="background-color: {i % 2 === 0 ? '#F9FAFB' : 'white'};">
+								<td style="padding: 10px 12px; border: 1px solid #e5e7eb; font-weight: bold;"
+									>≥ {palier.q} bouteilles</td
+								>
+								<td
+									style="padding: 10px 12px; border: 1px solid #e5e7eb; text-align: center; font-weight: bold;"
+								>
+									<!-- Affichage strict du prix de base, sans tenir compte des promotions actives -->
+									{palier.basePrice.toFixed(2)} €
+								</td>
+							</tr>
+						{/each}
 					</tbody>
 				</table>
 				<p style="font-size: 10px; color: #6B7280; margin-top: 8px; font-style: italic;">
@@ -1001,8 +960,8 @@
 					style="background-color: #F9FAFB; border: 1px dashed #D1D5DB; padding: 25px; text-align: center; border-radius: 8px;"
 				>
 					<p style="font-weight: bold; color: #5C1230; font-size: 14px; margin: 0;">
-						Connectez-vous à votre espace professionnel pour consulter les grilles tarifaires
-						dégressives.
+						Connectez-vous à votre espace professionnel pour consulter la grille tarifaire
+						dégressive.
 					</p>
 				</div>
 			{/if}
@@ -1019,7 +978,7 @@
 			<p
 				style="font-size: 10px; font-weight: bold; color: #6B7280; text-transform: uppercase; margin: 0 0 5px 0;"
 			>
-				La Plateforme des Vignerons - L'Accord DiVIN SAS 
+				La Plateforme des Vignerons - L'Accord DiVIN SARL
 			</p>
 			<p style="font-size: 10px; color: #9CA3AF; text-transform: uppercase; margin: 0;">
 				Zone des Cauquillous, 157, rue Léonard de Vinci, 81500 Lavaur |
