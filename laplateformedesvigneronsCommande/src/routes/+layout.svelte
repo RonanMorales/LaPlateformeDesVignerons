@@ -24,23 +24,27 @@
 	let isSearchOpen = $state(false);
 
 	let showLoginToast = $state(false);
-	let loginToastMessage = $state('');
+    let loginToastMessage = $state('');
+    let hasShownLoginToast = false;
 
 	$effect(() => {
-		if ($page.url.searchParams.get('login') === 'success') {
-			const email = data.user?.email;
+		if ($page.url.searchParams.get('login') === 'success' && !hasShownLoginToast) {
+            hasShownLoginToast = true; 
+			
+            const emailPart = data.user?.email ? data.user.email.split('@')[0] : '';
+            const prenom = emailPart.charAt(0).toUpperCase() + emailPart.slice(1);
+            
+            loginToastMessage = prenom ? `Ravi de vous revoir, ${prenom} !` : "Connexion réussie !";
+            showLoginToast = true;
 
-			loginToastMessage = email ? `Ravi de vous revoir, ${email} !` : 'Connexion réussie !';
-			showLoginToast = true;
+            const urlClean = new URL($page.url);
+            urlClean.searchParams.delete('login');
+            goto(urlClean.pathname + urlClean.search, { replaceState: true, keepFocus: true, noScroll: true });
 
-			const url = new URL(window.location.href);
-			url.searchParams.delete('login');
-			window.history.replaceState({}, '', url);
-
-			setTimeout(() => {
-				showLoginToast = false;
-			}, 4000);
-		}
+            setTimeout(() => {
+                showLoginToast = false;
+            }, 4000);
+        }
 	});
 
 	afterNavigate(() => {
