@@ -135,42 +135,42 @@ export function initCronPaniers() {
 }
 
 
-// export async function testerMailsRelance() {
-//     const emailTest = 'morales.ronan1200@gmail.com';
-//     console.log(`[TEST] Démarrage du test d'e-mail de relance pour : ${emailTest}`);
+export async function testerMailsRelance() {
+    const emailTest = 'morales.ronan1200@gmail.com';
+    console.log(`[TEST] Démarrage du test d'e-mail de relance pour : ${emailTest}`);
 
-//     try {
-//         // 1. Récupération des articles spécifiques à ce compte test
-//         const articles = await sql`
-//             SELECT lp.quantite, p.nom, p.numero_produit, p.image_url
-//             FROM ligne_panier lp
-//             JOIN produit p ON lp.numero_produit = p.numero_produit
-//             JOIN panier pan ON lp.id_panier = pan.id_panier
-//             JOIN utilisateur u ON pan.id_client = u.id_utilisateur
-//             WHERE u.email = ${emailTest}
-//         `;
+    try {
+        // 1. Récupération des articles spécifiques à ce compte test
+        const articles = await sql`
+            SELECT lp.quantite, p.nom, p.numero_produit, p.image_url
+            FROM ligne_panier lp
+            JOIN produit p ON lp.numero_produit = p.numero_produit
+            JOIN panier pan ON lp.id_panier = pan.id_panier
+            JOIN utilisateur u ON pan.id_client = u.id_utilisateur
+            WHERE u.email = ${emailTest}
+        `;
 
-//         if (articles.length === 0) {
-//             console.log(`[TEST] ERREUR : Le panier de ${emailTest} est vide. Ajoutez des articles en base pour voir le rendu.`);
-//             return;
-//         }
+        if (articles.length === 0) {
+            console.log(`[TEST] ERREUR : Le panier de ${emailTest} est vide. Ajoutez des articles en base pour voir le rendu.`);
+            return;
+        }
 
-//         // 2. Génération du bloc HTML des articles
-//         const listeArticlesHtml = genererTableauArticlesHtml(articles);
+        // 2. Génération du bloc HTML des articles
+        const listeArticlesHtml = genererTableauArticlesHtml(articles);
 
-//         // 3. Envoi forcé de la Relance 1
-//         console.log('[TEST] Expédition de la Relance 1 en cours...');
-//         const mailOptions1 = await envoyerRelance1(emailTest, listeArticlesHtml);
-//         await sendEmail(mailOptions1);
+        // 3. Envoi forcé de la Relance 1
+        console.log('[TEST] Expédition de la Relance 1 en cours...');
+        const mailOptions1 = await envoyerRelance1(emailTest, listeArticlesHtml);
+        await sendEmail(mailOptions1);
 
-//         // 4. Envoi forcé de la Relance 2
-//         console.log('[TEST] Expédition de la Relance 2 en cours...');
-//         const mailOptions2 = await envoyerRelance2(emailTest, listeArticlesHtml);
-//         await sendEmail(mailOptions2);
+        // 4. Envoi forcé de la Relance 2
+        console.log('[TEST] Expédition de la Relance 2 en cours...');
+        const mailOptions2 = await envoyerRelance2(emailTest, listeArticlesHtml);
+        await sendEmail(mailOptions2);
 
-//         console.log('[TEST] ✅ Succès ! Les deux e-mails ont été envoyés.');
+        console.log('[TEST] ✅ Succès ! Les deux e-mails ont été envoyés.');
 
-//     } catch (error) {
-//         console.error('[TEST] ❌ Erreur lors de l\'envoi des e-mails de test :', error);
-//     }
-// }
+    } catch (error) {
+        console.error('[TEST] ❌ Erreur lors de l\'envoi des e-mails de test :', error);
+    }
+}

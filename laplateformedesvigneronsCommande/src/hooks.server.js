@@ -2,12 +2,12 @@ import { redirect } from '@sveltejs/kit';
 import sql from '$lib/server/db';
 import jwt from 'jsonwebtoken';
 import { env } from '$env/dynamic/private';
-import { initCron, initCronCommandes, initCronPaniers } from '$lib/server/cron';
+import { initCron, initCronCommandes, initCronPaniers, testerMailsRelance } from '$lib/server/cron';
 
 initCron();
 initCronCommandes();
 initCronPaniers();
-// testerMailsRelance();
+testerMailsRelance();
 
 export async function handle({ event, resolve }) {
     let protocol = event.url.protocol;

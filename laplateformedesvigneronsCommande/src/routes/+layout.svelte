@@ -23,6 +23,26 @@
 	let quickResults = $state([]);
 	let isSearchOpen = $state(false);
 
+	let showLoginToast = $state(false);
+	let loginToastMessage = $state('');
+
+	$effect(() => {
+		if ($page.url.searchParams.get('login') === 'success') {
+			const email = data.user?.email;
+
+			loginToastMessage = email ? `Ravi de vous revoir, ${email} !` : 'Connexion réussie !';
+			showLoginToast = true;
+
+			const url = new URL(window.location.href);
+			url.searchParams.delete('login');
+			window.history.replaceState({}, '', url);
+
+			setTimeout(() => {
+				showLoginToast = false;
+			}, 4000);
+		}
+	});
+
 	afterNavigate(() => {
 		isSearchOpen = false;
 		searchTerm = '';
@@ -87,6 +107,17 @@
 </svelte:head>
 
 <div class="flex min-h-screen flex-col">
+	{#if showLoginToast}
+		<div class="toast toast-center toast-top z-[100] mt-24">
+			<div
+				class="animate-in slide-in-from-top-4 fade-in alert flex items-center gap-2 rounded-2xl border-none bg-[#41C951] px-6 py-4 alert-success text-white shadow-xl duration-500"
+			>
+				<Icon icon="mdi:hand-wave-outline" width="24" />
+				<span class="text-sm font-bold md:text-base">{loginToastMessage}</span>
+			</div>
+		</div>
+	{/if}
+
 	{#if !isAdminPage}
 		<header
 			class="fixed top-0 z-50 flex w-full flex-col items-center justify-between gap-3 bg-white p-3 px-4 shadow-sm transition-transform duration-300 md:flex-row md:gap-0 md:p-4 md:px-8

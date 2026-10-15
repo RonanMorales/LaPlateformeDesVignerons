@@ -7,7 +7,7 @@
 	import FicheProduitLigne from '$lib/components/FicheProduitLigne.svelte';
 
 	let { data, form } = $props();
-	let activeTab = $derived(page.url.searchParams.get('tab') || 'informations');
+	let activeTab = $derived(page.url.searchParams.get('tab') || 'commandes');
 	let isAdding = $state(false);
 
 	const statusStyles = {
@@ -49,113 +49,6 @@
 			</div>
 
 			<main class="mx-auto w-full max-w-7xl flex-1 p-4 md:p-8">
-				{#if activeTab === 'informations'}
-					<div class="mb-6 w-full rounded-xl bg-secondary px-6 py-3 md:mb-12">
-						<h2 class="text-xl font-bold">Mes informations</h2>
-					</div>
-					<div
-						class="mx-auto max-w-md rounded-2xl border border-base-200 bg-white p-6 shadow-sm md:p-8"
-					>
-						<form method="POST" action="?/updatePassword" use:enhance novalidate class="space-y-6">
-							{#if form?.success || form?.resetSent}
-								<div class="alert rounded-xl text-sm alert-success shadow-sm">
-									<Icon icon="mdi:check-circle" width="20" />
-									<span>{form.message || 'Lien de réinitialisation envoyé !'}</span>
-								</div>
-							{/if}
-
-							<Input
-								type="email"
-								label="Email"
-								name="email"
-								value={data.user.email}
-								disabled={true}
-							/>
-							<input
-								type="text"
-								name="username"
-								autocomplete="username"
-								class="hidden"
-								value={data.user.email}
-							/>
-							<Input
-								type="password"
-								label="Mot de passe actuel"
-								name="currentPassword"
-								placeholder="Entrez votre mot de passe actuel"
-								error={form?.errors?.currentPassword}
-								required
-							/>
-							<Input
-								type="password"
-								label="Nouveau mot de passe"
-								name="newPassword"
-								placeholder="Choisissez un nouveau mot de passe"
-								error={form?.errors?.newPassword}
-								required
-							/>
-							<Input
-								type="password"
-								label="Confirmer nouveau mot de passe"
-								name="confirmPassword"
-								placeholder="Confirmez le nouveau mot de passe"
-								error={form?.errors?.confirmPassword}
-								required
-							/>
-
-							<div class="pt-4 text-center">
-								<button
-									class="btn h-12 w-full rounded-xl text-base font-bold text-white normal-case shadow-md transition-all btn-primary md:h-14 md:text-lg"
-								>
-									Confirmer les changements
-								</button>
-								<button
-									type="submit"
-									formaction="?/sendResetEmail"
-									formnovalidate
-									class="mt-6 inline-block cursor-pointer border-none bg-transparent p-0 text-xs font-bold text-primary underline"
-								>
-									Réinitialiser mon mot de passe par email
-								</button>
-							</div>
-						</form>
-					</div>
-					<div class="my-6 w-full rounded-xl bg-secondary px-6 py-3">
-						<h2 class="text-xl font-bold">Préférences de communication</h2>
-					</div>
-					<div
-						class="mx-auto max-w-md rounded-2xl border border-base-200 bg-white p-6 shadow-sm md:p-8"
-					>
-						<form
-							method="POST"
-							action="?/updatePreferences"
-							use:enhance={() => {
-								return async ({ update }) => {
-									await update({ reset: false });
-								};
-							}}
-						>
-							<div class="form-control bg-base-50 rounded-xl border border-base-200 p-4">
-								<label class="label flex cursor-pointer items-center justify-between gap-4 p-0">
-									<div>
-										<span class="text-sm font-bold text-gray-700">Rappels de panier</span>
-										<p class="mt-1 text-xs text-gray-500">
-											Recevoir un e-mail de relance pour mon panier
-										</p>
-									</div>
-									<input
-										type="checkbox"
-										name="accepte_relances"
-										checked={data.accepte_relances}
-										onchange={(e) => e.target.form.requestSubmit()}
-										class="toggle rounded-md toggle-primary"
-									/>
-								</label>
-							</div>
-						</form>
-					</div>
-				{/if}
-
 				{#if activeTab === 'commandes'}
 					<div class="mb-6 w-full rounded-xl bg-secondary px-6 py-3 md:mb-8">
 						<h2 class="text-xl font-bold">Mes commandes</h2>
@@ -293,6 +186,113 @@
 						</p>
 					{/if}
 				{/if}
+				{#if activeTab === 'informations'}
+					<div class="mb-6 w-full rounded-xl bg-secondary px-6 py-3 md:mb-12">
+						<h2 class="text-xl font-bold">Mes informations</h2>
+					</div>
+					<div
+						class="mx-auto max-w-md rounded-2xl border border-base-200 bg-white p-6 shadow-sm md:p-8"
+					>
+						<form method="POST" action="?/updatePassword" use:enhance novalidate class="space-y-6">
+							{#if form?.success || form?.resetSent}
+								<div class="alert rounded-xl text-sm alert-success shadow-sm">
+									<Icon icon="mdi:check-circle" width="20" />
+									<span>{form.message || 'Lien de réinitialisation envoyé !'}</span>
+								</div>
+							{/if}
+
+							<Input
+								type="email"
+								label="Email"
+								name="email"
+								value={data.user.email}
+								disabled={true}
+							/>
+							<input
+								type="text"
+								name="username"
+								autocomplete="username"
+								class="hidden"
+								value={data.user.email}
+							/>
+							<Input
+								type="password"
+								label="Mot de passe actuel"
+								name="currentPassword"
+								placeholder="Entrez votre mot de passe actuel"
+								error={form?.errors?.currentPassword}
+								required
+							/>
+							<Input
+								type="password"
+								label="Nouveau mot de passe"
+								name="newPassword"
+								placeholder="Choisissez un nouveau mot de passe"
+								error={form?.errors?.newPassword}
+								required
+							/>
+							<Input
+								type="password"
+								label="Confirmer nouveau mot de passe"
+								name="confirmPassword"
+								placeholder="Confirmez le nouveau mot de passe"
+								error={form?.errors?.confirmPassword}
+								required
+							/>
+
+							<div class="pt-4 text-center">
+								<button
+									class="btn h-12 w-full rounded-xl text-base font-bold text-white normal-case shadow-md transition-all btn-primary md:h-14 md:text-lg"
+								>
+									Confirmer les changements
+								</button>
+								<button
+									type="submit"
+									formaction="?/sendResetEmail"
+									formnovalidate
+									class="mt-6 inline-block cursor-pointer border-none bg-transparent p-0 text-xs font-bold text-primary underline"
+								>
+									Réinitialiser mon mot de passe par email
+								</button>
+							</div>
+						</form>
+					</div>
+					<div class="my-6 w-full rounded-xl bg-secondary px-6 py-3">
+						<h2 class="text-xl font-bold">Préférences de communication</h2>
+					</div>
+					<div
+						class="mx-auto max-w-md rounded-2xl border border-base-200 bg-white p-6 shadow-sm md:p-8"
+					>
+						<form
+							method="POST"
+							action="?/updatePreferences"
+							use:enhance={() => {
+								return async ({ update }) => {
+									await update({ reset: false });
+								};
+							}}
+						>
+							<div class="form-control bg-base-50 rounded-xl border border-base-200 p-4">
+								<label class="label flex cursor-pointer items-center justify-between gap-4 p-0">
+									<div>
+										<span class="text-sm font-bold text-gray-700">Rappels de panier</span>
+										<p class="mt-1 text-xs text-gray-500">
+											Recevoir un e-mail de relance pour mon panier
+										</p>
+									</div>
+									<input
+										type="checkbox"
+										name="accepte_relances"
+										checked={data.accepte_relances}
+										onchange={(e) => e.target.form.requestSubmit()}
+										class="toggle rounded-md toggle-primary"
+									/>
+								</label>
+							</div>
+						</form>
+					</div>
+				{/if}
+
 			</main>
 		</div>
 		<div class="drawer-side z-50">
@@ -303,18 +303,7 @@
 				>
 					Options du compte
 				</li>
-				<li>
-					<button
-						onclick={() => handleTabChange('informations')}
-						class="flex items-center gap-4 rounded-xl px-4 py-3.5 transition-colors hover:bg-base-300 {activeTab ===
-						'informations'
-							? 'bg-white font-bold text-primary shadow-sm'
-							: 'text-gray-600'}"
-					>
-						<Icon icon="iconoir:user" width="24" height="24" />
-						<span class="text-sm font-medium">Mes informations</span>
-					</button>
-				</li>
+				
 				<li>
 					<button
 						onclick={() => handleTabChange('commandes')}
@@ -337,6 +326,18 @@
 					>
 						<Icon icon="carbon:bottles-01" width="24" height="24" />
 						<span class="text-sm font-medium">Mes produits commandés</span>
+					</button>
+				</li>
+				<li>
+					<button
+						onclick={() => handleTabChange('informations')}
+						class="flex items-center gap-4 rounded-xl px-4 py-3.5 transition-colors hover:bg-base-300 {activeTab ===
+						'informations'
+							? 'bg-white font-bold text-primary shadow-sm'
+							: 'text-gray-600'}"
+					>
+						<Icon icon="iconoir:user" width="24" height="24" />
+						<span class="text-sm font-medium">Mes informations</span>
 					</button>
 				</li>
 				<li class="mt-4 border-t border-base-300 pt-4">

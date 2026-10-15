@@ -79,14 +79,17 @@ export const actions = {
         const redirectTo = data.get('redirectTo')?.toString();
 
         if (user.role === 'ADMIN') {
-            throw redirect(303, redirectTo?.startsWith('/admin') ? redirectTo : '/admin');
+            const cible = redirectTo?.startsWith('/admin') ? redirectTo : '/admin';
+            const separateur = cible.includes('?') ? '&' : '?';
+            throw redirect(303, cible + separateur + 'login=success');
         }
 
         if (redirectTo && redirectTo.startsWith('/')) {
-            throw redirect(303, redirectTo);
+            const separateur = redirectTo.includes('?') ? '&' : '?';
+            throw redirect(303, redirectTo + separateur + 'login=success');
         }
 
-        throw redirect(303, '/');
+        throw redirect(303, '/?login=success');
     },
 
     requestReset: async ({ request, url }) => {
