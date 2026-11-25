@@ -18,6 +18,7 @@
     let statut = $state(data.order.statut);
     let tauxRemiseClient = $state(0);
     let montantRemiseClient = $state(0);
+    let montantRemiseCodePromo = $state(0);
 
     const nettoyerChaine = (str) => (str || '')
         .toLowerCase()
@@ -31,6 +32,7 @@
             fraisLivraison = form.fraisLivraison ?? fraisLivraison;
             tauxRemiseClient = form.tauxRemise ?? tauxRemiseClient;
             montantRemiseClient = form.montantRemiseClient ?? montantRemiseClient;
+            montantRemiseCodePromo = form.montantRemiseCodePromo ?? montantRemiseCodePromo;
             if (form.statut) statut = form.statut;
         } else {
             items = data.items;
@@ -39,6 +41,7 @@
             statut = data.order.statut;
             tauxRemiseClient = data.tauxRemise || 0;
             montantRemiseClient = data.montantRemiseClient || 0;
+            montantRemiseCodePromo = data.montantRemiseCodePromo || 0;
         }
     });
 
@@ -106,9 +109,13 @@
 
     let isFormValid = $derived(selectedProduitId && quantiteSaisie > 0 && !infoMessage);
 
-    let totalBouteilles = $derived(items.reduce((acc, item) => acc + item.quantite, 0));
+    let totalBouteilles = $derived(
+        items.reduce((acc, item) => acc + (item.is_tier_skip_line ? 0 : item.quantite), 0)
+    );
     let netLignesTotal = $derived(items.reduce((acc, item) => acc + Number(item.total_ht), 0));
-    let cumulBrutLignes = $derived(netLignesTotal + Number(montantRemiseClient));
+    let cumulBrutLignes = $derived(
+        netLignesTotal + Number(montantRemiseClient) + Number(montantRemiseCodePromo)
+    );
     let deductionRemiseCompte = $derived(Number(montantRemiseClient));
 </script>
 
@@ -161,12 +168,18 @@
                             <div class="flex min-w-0 flex-1 items-center gap-3">
                                 <img src={item.image_url || '/placeholder-wine.png'} alt={item.nom} class="h-14 w-10 shrink-0 rounded-lg border bg-white object-contain p-1" />
                                 <div class="min-w-0">
-                                    <p class="truncate text-sm font-bold text-gray-800 {item.is_promo_line ? 'text-success italic' : ''}">
+                                    <p class="truncate text-sm font-bold text-gray-800 {item.is_promo_line ? 'text-[#41C951] italic' : ''}">
                                         {item.nom}
                                     </p>
                                     <p class="mt-0.5 font-mono text-[11px] text-gray-400">
                                         Réf: #{item.numero_produit} {!item.is_promo_line ? `(Carton de ${step})` : ''}
                                     </p>
+                                    {#if item.is_promo_line}
+                                        <p class="mt-1 text-xs font-semibold text-[#41C951]">
+                                            {item.is_tier_skip_line ? 'Quantité du saut :' : 'Quantité offerte :'}
+                                            {item.quantite}
+                                        </p>
+                                    {/if}
                                 </div>
                             </div>
                             
@@ -186,8 +199,12 @@
                                         </form>
                                     </div>
                                 {:else}
-                                    <div class="badge gap-1 rounded-xl px-3 py-3 text-xs font-bold text-white badge-success">
-                                        <Icon icon="mdi:gift-outline" /> Offert : {item.quantite}
+                                    <div class="badge gap-1 rounded-xl px-3 py-3 text-xs font-bold text-white badge-[#41C951]">
+                                        {#if item.is_tier_skip_line}
+                                            <Icon icon="mdi:tag-outline" /> Saut de palier : {item.quantite}
+                                        {:else}
+                                            <Icon icon="mdi:gift-outline" /> Offert : {item.quantite}
+                                        {/if}
                                     </div>
                                 {/if}
 
@@ -208,7 +225,7 @@
                                             Total : {Number(item.total_ht || 0).toFixed(2)} €
                                         </p>
                                     {:else}
-                                        <span class="text-xs font-bold tracking-wider text-success uppercase">Gratuité Offerte</span>
+                                        <span class="text-xs font-bold tracking-wider text-[#41C951] uppercase">Gratuité Offerte</span>
                                     {/if}
                                 </div>
                                 
@@ -219,7 +236,22 @@
                                         <button type="submit" name="quantite" value="0" class="p-1 text-error/60 hover:text-error" title="Retirer l'article"><Icon icon="mdi:delete-outline" width="20" /></button>
                                     </form>
                                 {:else}
-                                    <div class="w-7"></div>
+                                    <form method="POST" action="?/removeFreeItem" use:enhance>
+                                        <input type="hidden" name="currentItems" value={JSON.stringify(items)} />
+                                        <input
+                                            type="hidden"
+                                            name="id_ligne_commande"
+                                            value={item.id_ligne_commande}
+                                        />
+                                        <button
+                                            type="submit"
+                                            class="p-1 text-error/60 hover:text-error"
+                                            title="Supprimer cette ligne gratuite"
+                                            aria-label="Supprimer {item.nom} de la commande"
+                                        >
+                                            <Icon icon="mdi:delete-outline" width="20" />
+                                        </button>
+                                    </form>
                                 {/if}
                             </div>
                         </div>
@@ -294,6 +326,12 @@
                     {#if deductionRemiseCompte > 0.005}
                         <div class="flex justify-between rounded-xl border border-primary/10 bg-primary/5 p-2 font-bold text-primary">
                             <span>Remise compte client</span><span>- {deductionRemiseCompte.toFixed(2)} €</span>
+                        </div>
+                    {/if}
+
+                    {#if montantRemiseCodePromo > 0.005}
+                        <div class="flex justify-between rounded-xl border border-[#41C951]/10 bg-[#41C951]/5 p-2 font-bold text-[#41C951]">
+                            <span>Remise code promo (incluse dans les lignes)</span><span>- {montantRemiseCodePromo.toFixed(2)} €</span>
                         </div>
                     {/if}
 

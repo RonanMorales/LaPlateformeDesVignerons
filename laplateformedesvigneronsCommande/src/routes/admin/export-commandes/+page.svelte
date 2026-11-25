@@ -29,7 +29,7 @@
 		</header>
 
 		{#if form?.success}
-			<div class="alert alert-success rounded-2xl mb-6 shadow-sm text-sm">
+			<div class="alert alert-[#41C951] rounded-2xl mb-6 shadow-sm text-sm">
 				<Icon icon="mdi:check-circle" width="24" />
 				<span>{form.message}</span>
 			</div>
@@ -125,7 +125,7 @@
 							<td>{new Date(hist.date_heure_commande).toLocaleDateString('fr-FR')}</td>
 							<td class="text-right font-bold text-gray-700">{Number(hist.montant_total).toFixed(2)} €</td>
 							<td class="text-center">
-								<span class="badge badge-success badge-sm font-bold text-white gap-1 py-2">
+								<span class="badge badge-[#41C951] badge-sm font-bold text-white gap-1 py-2">
 									<Icon icon="mdi:check" /> Transmis
 								</span>
 							</td>

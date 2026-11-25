@@ -208,7 +208,7 @@
 								<td class="text-xs font-semibold text-primary">{client.code_tarif}</td>
 								<td class="text-center font-bold">
 									{#if client.taux_remise > 0}
-										<span class="text-success">-{client.taux_remise}%</span>
+										<span class="text-[#41C951]">-{client.taux_remise}%</span>
 									{:else}
 										<span class="text-gray-300">Aucune</span>
 									{/if}

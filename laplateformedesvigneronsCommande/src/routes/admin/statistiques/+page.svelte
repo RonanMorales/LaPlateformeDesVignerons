@@ -68,7 +68,7 @@
 
 		{#if form?.message}
 			<div
-				class="alert rounded-2xl border-none bg-[#41C951] text-sm alert-success text-white shadow-sm"
+				class="alert rounded-2xl border-none bg-[#41C951] text-sm alert-[#41C951] text-white shadow-sm"
 			>
 				<Icon icon="material-symbols:check-circle-outline-rounded" width="24" />
 				<span>{form.message}</span>
@@ -317,7 +317,7 @@
 						<div class="space-y-3 text-xs">
 							<div class="flex items-center justify-between border-b pb-2">
 								<span class="font-medium text-gray-400">Commandes Franco (Gratuites)</span><span
-									class="font-bold text-success">{s.fraisPort.nb_franco} expéditions</span
+									class="font-bold text-[#41C951]">{s.fraisPort.nb_franco} expéditions</span
 								>
 							</div>
 							<div class="flex items-center justify-between border-b pb-2">
@@ -344,7 +344,7 @@
 						<div class="space-y-3 text-xs">
 							<div class="flex items-center justify-between border-b pb-2">
 								<span class="font-medium text-gray-400">Commandes transmises</span><span
-									class="badge gap-1 rounded-md px-2 font-bold text-white badge-success"
+									class="badge gap-1 rounded-md px-2 font-bold text-white badge-[#41C951]"
 									><Icon icon="mdi:check" /> {s.suiviFtp.synchronisees} CSV</span
 								>
 							</div>

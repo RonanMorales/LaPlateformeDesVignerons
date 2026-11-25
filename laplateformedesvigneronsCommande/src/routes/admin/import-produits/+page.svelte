@@ -22,7 +22,7 @@
 			<div class="card bg-white border border-base-200 p-6 rounded-3xl shadow-sm text-center">
 				<span class="text-xs font-bold text-gray-400 tracking-wider uppercase block">Références en Base</span>
 				<span class="text-4xl font-black text-primary block mt-2">{data.totalProduits}</span>
-				<span class="text-xs text-success font-semibold mt-1 block">{data.activeProduits} fiches actives</span>
+				<span class="text-xs text-[#41C951] font-semibold mt-1 block">{data.activeProduits} fiches actives</span>
 			</div>
 
 			<div class="card bg-white border border-base-200 p-6 rounded-3xl shadow-sm flex flex-col justify-center">
@@ -51,7 +51,7 @@
 			</div>
 
 			{#if form?.success}
-				<div class="alert alert-success rounded-2xl shadow-sm text-sm">
+				<div class="alert alert-[#41C951] rounded-2xl shadow-sm text-sm">
 					<Icon icon="material-symbols:check-circle-outline-rounded" width="24" />
 					<span>{form.message}</span>
 				</div>

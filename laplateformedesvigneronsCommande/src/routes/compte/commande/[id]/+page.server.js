@@ -16,6 +16,14 @@ export async function load({ params, locals }) {
             throw error(404, { message: 'Commande non trouvée' });
         }
 
+        const [codePromo] = order.code_promo_id
+            ? await sql`
+                SELECT type_offre, pourcentage_reduction
+                FROM code_promo
+                WHERE id = ${order.code_promo_id}
+            `
+            : [null];
+
         const items = await sql`
             SELECT 
                 lc.id_ligne_commande,
@@ -65,7 +73,10 @@ export async function load({ params, locals }) {
         return {
             order,
             items,
-            tauxRemise: Number(tauxRemise)
+            tauxRemise: Number(tauxRemise),
+            tauxRemiseCodePromo: codePromo?.type_offre === 'POURCENTAGE_COMMANDE'
+                ? Number(codePromo.pourcentage_reduction) || 0
+                : 0
         };
     } catch (err) {
         console.error('Erreur chargement détail commande:', err);

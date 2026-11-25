@@ -39,7 +39,7 @@
 
 			const level2 = data.categories.filter((c) => c.parent_id === root.id_categorie);
 			for (const l2 of level2) {
-				result.push({ id_categorie: l2.id_categorie, nom: `— ${l2.nom}` });
+				result.push({ id_categorie: l2.id_categorie, nom: `- ${l2.nom}` });
 
 				const level3 = data.categories.filter((c) => c.parent_id === l2.id_categorie);
 				for (const l3 of level3) {
@@ -122,7 +122,7 @@
 			class="card modal-box flex max-w-md flex-col items-center rounded-3xl border bg-white p-6 text-center shadow-lg"
 		>
 			<div
-				class="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-success/10 text-success"
+				class="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#41C951]/10 text-[#41C951]"
 			>
 				<Icon icon="material-symbols:check-circle-outline-rounded" width="40" />
 			</div>

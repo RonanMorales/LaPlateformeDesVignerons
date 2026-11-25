@@ -114,7 +114,7 @@
 	<div use:portal class="modal-open modal z-1000">
 		<div class="modal-box border-2 border-primary/20 text-center">
 			<div
-				class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-success/10 text-success"
+				class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#41C951]/10 text-[#41C951]"
 			>
 				<Icon icon="mdi:cart-check" width="40" />
 			</div>

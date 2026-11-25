@@ -1,12 +1,35 @@
 import sql from '$lib/server/db.js';
 import { error, fail, redirect } from '@sveltejs/kit';
-import { StatutCommande, CodeTarif } from '$lib/constants.js';
+import {
+    StatutCommande,
+    CodeTarif,
+    ID_PRODUIT_SAUT_PALIER,
+    PALIERS_QUANTITE
+} from '$lib/constants.js';
 
-async function computeStagedOrder(numeroCommande, stagedItems) {
+function extraireIdsLignesGratuites(items) {
+    return items
+        .filter((item) => item.is_promo_line && Number.isInteger(Number(item.id_ligne_commande)))
+        .map((item) => Number(item.id_ligne_commande));
+}
+
+async function computeStagedOrder(numeroCommande, stagedItems, retainedFreeLineIds = null) {
     if (!stagedItems) return { items: [], orderTotal: 0, fraisLivraison: 0, tauxRemise: 0, montantRemiseClient: 0 };
 
-    const [order] = await sql`SELECT id_client FROM commande WHERE numero_commande = ${numeroCommande}`;
+    const [order] = await sql`
+        SELECT id_client, code_promo_id, saut_palier_applique
+        FROM commande
+        WHERE numero_commande = ${numeroCommande}
+    `;
     if (!order) return null;
+
+    const [codePromo] = order.code_promo_id
+        ? await sql`
+            SELECT type_offre, pourcentage_reduction, numero_produit_offert, quantite_offerte
+            FROM code_promo
+            WHERE id = ${order.code_promo_id}
+        `
+        : [null];
 
     const [client] = await sql`
         SELECT c.code_tarif, COALESCE(r.taux_remise, 0) as taux_remise 
@@ -17,10 +40,6 @@ async function computeStagedOrder(numeroCommande, stagedItems) {
     const codeTarif = client?.code_tarif || CodeTarif.PRO_FRANCO;
     const tauxRemise = Number(client?.taux_remise) || 0;
 
-    if (stagedItems.length === 0) {
-        return { items: [], orderTotal: 0, fraisLivraison: 0, tauxRemise, montantRemiseClient: 0 };
-    }
-
     const productIds = stagedItems.map(i => parseInt(i.numero_produit));
     const productsInfo = await sql`
         SELECT p.*, promo.type_promo, promo.valeur_reduction, promo.seuil_achat, promo.quantite_offerte 
@@ -29,6 +48,23 @@ async function computeStagedOrder(numeroCommande, stagedItems) {
         WHERE p.numero_produit = ANY(${productIds})
     `;
     const prodMap = new Map(productsInfo.map(p => [p.numero_produit, p]));
+    const lignesGratuitesEnregistrees = await sql`
+        SELECT lc.id_ligne_commande, lc.numero_produit, lc.quantite, lc.taux_tva,
+               lc.prix_unitaire_ht_brut, lc.montant_remise_unitaire,
+               lc.prix_unitaire_ht_final, lc.total_ht,
+               p.nom, p.image_url, p.vente_unite, p.vente_douzaine,
+               p.eligible_tarif_degressif
+        FROM ligne_commande lc
+        JOIN produit p ON p.numero_produit = lc.numero_produit
+        WHERE lc.numero_commande = ${numeroCommande}
+          AND COALESCE(lc.prix_unitaire_ht_final, 0) = 0
+        ORDER BY lc.id_ligne_commande ASC
+    `;
+    const lignesGratuites = retainedFreeLineIds === null
+        ? lignesGratuitesEnregistrees
+        : lignesGratuitesEnregistrees.filter((ligne) =>
+            retainedFreeLineIds.includes(Number(ligne.id_ligne_commande))
+        );
 
     for (const item of stagedItems) {
         const pInfo = prodMap.get(parseInt(item.numero_produit));
@@ -70,15 +106,16 @@ async function computeStagedOrder(numeroCommande, stagedItems) {
         const pInfo = prodMap.get(parseInt(item.numero_produit));
         if (!pInfo) continue;
 
-        let extra = 0;
-        const seuil = Number(pInfo.seuil_achat) || 0;
-        if (pInfo.type_promo === 'LOT_OFFERT' && seuil > 0 && item.quantite >= seuil) {
-            const multiplicateur = Math.floor(item.quantite / seuil);
-            extra = (Number(pInfo.quantite_offerte) || 0) * multiplicateur;
-        }
-
         if (pInfo.eligible_tarif_degressif) {
-            totalEligibleQty += item.quantite + extra;
+            totalEligibleQty += item.quantite;
+        }
+    }
+    for (const ligne of lignesGratuites) {
+        if (
+            Number(ligne.numero_produit) !== ID_PRODUIT_SAUT_PALIER &&
+            ligne.eligible_tarif_degressif
+        ) {
+            totalEligibleQty += Number(ligne.quantite);
         }
     }
 
@@ -87,11 +124,31 @@ async function computeStagedOrder(numeroCommande, stagedItems) {
     else if (totalEligibleQty >= 150) tier = 3;
     else if (totalEligibleQty >= 90) tier = 2;
     else if (totalEligibleQty >= 36) tier = 1;
+    const palierBase = tier;
+    if (order.saut_palier_applique) tier = Math.min(tier + 1, 4);
+    const quantiteDecalage =
+        order.saut_palier_applique && tier > palierBase
+            ? Math.max(0, PALIERS_QUANTITE[tier - 1] - totalEligibleQty)
+            : 0;
+    const indexLigneSautPalier = lignesGratuites.findIndex(
+        (ligne) => Number(ligne.numero_produit) === ID_PRODUIT_SAUT_PALIER
+    );
+    if (indexLigneSautPalier >= 0) {
+        if (quantiteDecalage > 0) {
+            lignesGratuites[indexLigneSautPalier].quantite = quantiteDecalage;
+        } else {
+            lignesGratuites.splice(indexLigneSautPalier, 1);
+        }
+    }
 
     let totalHTLignesNet = 0;
+    let totalHTAvantCodePromo = 0;
     let montantRemiseClientGlobal = 0;
     let totalBouteillesPourLivraison = 0;
     let computedItems = [];
+    const tauxRemiseCodePromo = codePromo?.type_offre === 'POURCENTAGE_COMMANDE'
+        ? Number(codePromo.pourcentage_reduction) || 0
+        : 0;
 
     for (const item of stagedItems) {
         const pInfo = prodMap.get(parseInt(item.numero_produit));
@@ -119,6 +176,11 @@ async function computeStagedOrder(numeroCommande, stagedItems) {
             prixFinalUnitaire -= remiseClientUnitaire;
         }
 
+        totalHTAvantCodePromo += prixFinalUnitaire * item.quantite;
+        if (tauxRemiseCodePromo > 0) {
+            prixFinalUnitaire *= 1 - tauxRemiseCodePromo / 100;
+        }
+
         let totalHTLigne = prixFinalUnitaire * item.quantite;
         totalHTLignesNet += totalHTLigne;
         montantRemiseClientGlobal += (remiseClientUnitaire * item.quantite);
@@ -138,31 +200,37 @@ async function computeStagedOrder(numeroCommande, stagedItems) {
             is_promo_line: false
         });
 
-        const seuil = Number(pInfo.seuil_achat) || 0;
-        if (pInfo.type_promo === 'LOT_OFFERT' && seuil > 0 && item.quantite >= seuil) {
-            const multiplicateur = Math.floor(item.quantite / seuil);
-            const qOfferte = (Number(pInfo.quantite_offerte) || 0) * multiplicateur;
-
-            if (qOfferte > 0) {
-                totalBouteillesPourLivraison += qOfferte;
-                computedItems.push({
-                    numero_produit: item.numero_produit,
-                    quantite: qOfferte,
-                    nom: `${pInfo.nom} (Offert - Promotion)`,
-                    image_url: pInfo.image_url,
-                    vente_unite: true,
-                    vente_douzaine: pInfo.vente_douzaine,
-                    prix_unitaire_ht_brut: 0,
-                    montant_remise_unitaire: 0,
-                    prix_unitaire_ht_final: 0,
-                    total_ht: 0,
-                    taux_tva: pInfo.taux_tva,
-                    is_promo_line: true
-                });
-            }
-        }
     }
 
+    for (const ligne of lignesGratuites) {
+        if (Number(ligne.numero_produit) !== ID_PRODUIT_SAUT_PALIER) {
+            totalBouteillesPourLivraison += Number(ligne.quantite);
+        }
+        computedItems.push({
+            id_ligne: `free-order-line-${ligne.id_ligne_commande}`,
+            id_ligne_commande: ligne.id_ligne_commande,
+            numero_produit: ligne.numero_produit,
+            quantite: ligne.quantite,
+            nom: Number(ligne.numero_produit) === ID_PRODUIT_SAUT_PALIER
+                ? `${ligne.nom} (Saut de palier)`
+                : `${ligne.nom} (Offert)`,
+            image_url: ligne.image_url,
+            vente_unite: ligne.vente_unite,
+            vente_douzaine: ligne.vente_douzaine,
+            taux_tva: ligne.taux_tva,
+            prix_unitaire_ht_brut: ligne.prix_unitaire_ht_brut,
+            montant_remise_unitaire: ligne.montant_remise_unitaire,
+            prix_unitaire_ht_final: ligne.prix_unitaire_ht_final,
+            total_ht: ligne.total_ht,
+            is_promo_line: true,
+            is_tier_skip_line: Number(ligne.numero_produit) === ID_PRODUIT_SAUT_PALIER
+        });
+    }
+
+    const montantRemiseCodePromo = Math.max(
+        0,
+        Math.round((totalHTAvantCodePromo - totalHTLignesNet + Number.EPSILON) * 100) / 100
+    );
     const fraisPort = totalBouteillesPourLivraison === 0 ? 0 : (totalBouteillesPourLivraison < 36 ? 30 : 0);
     const montantTotalFinal = totalHTLignesNet + fraisPort;
 
@@ -171,7 +239,8 @@ async function computeStagedOrder(numeroCommande, stagedItems) {
         orderTotal: montantTotalFinal,
         fraisLivraison: fraisPort,
         tauxRemise,
-        montantRemiseClient: montantRemiseClientGlobal
+        montantRemiseClient: montantRemiseClientGlobal,
+        montantRemiseCodePromo
     };
 }
 
@@ -208,7 +277,10 @@ export async function load({ params, locals }) {
         orderTotal: computedInit ? computedInit.orderTotal : order.montant_total,
         fraisLivraison: computedInit ? computedInit.fraisLivraison : order.frais_livraison,
         tauxRemise: computedInit ? computedInit.tauxRemise : 0,
-        montantRemiseClient: computedInit ? computedInit.montantRemiseClient : 0
+        montantRemiseClient: computedInit ? computedInit.montantRemiseClient : 0,
+        montantRemiseCodePromo: computedInit
+            ? computedInit.montantRemiseCodePromo
+            : Number(order.montant_remise_code_promo) || 0
     };
 }
 
@@ -218,7 +290,9 @@ export const actions = {
         const formData = await request.formData();
         const nouveauStatut = formData.get('statut');
         const currentItemsRaw = formData.get('currentItems');
-        let stagedItems = JSON.parse(currentItemsRaw || '[]').filter(i => !i.is_promo_line);
+        const orderItems = JSON.parse(currentItemsRaw || '[]');
+        let stagedItems = orderItems.filter(i => !i.is_promo_line);
+        const retainedFreeLineIds = extraireIdsLignesGratuites(orderItems);
 
         if (!nouveauStatut || !Object.values(StatutCommande).includes(nouveauStatut)) {
             return fail(400, { error: 'Statut de commande invalide.' });
@@ -226,7 +300,7 @@ export const actions = {
 
         try {
             await sql`UPDATE commande SET statut = ${nouveauStatut} WHERE numero_commande = ${params.id}`;
-            const computed = await computeStagedOrder(params.id, stagedItems);
+            const computed = await computeStagedOrder(params.id, stagedItems, retainedFreeLineIds);
             return { success: true, statut: nouveauStatut, ...computed };
         } catch (err) {
             console.error(err);
@@ -240,7 +314,9 @@ export const actions = {
         const newQty = parseInt(formData.get('quantite'));
         const currentItemsRaw = formData.get('currentItems');
 
-        let stagedItems = JSON.parse(currentItemsRaw || '[]').filter(i => !i.is_promo_line);
+        const orderItems = JSON.parse(currentItemsRaw || '[]');
+        let stagedItems = orderItems.filter(i => !i.is_promo_line);
+        const retainedFreeLineIds = extraireIdsLignesGratuites(orderItems);
 
         if (newQty <= 0) {
             stagedItems = stagedItems.filter(i => parseInt(i.numero_produit) !== produitId);
@@ -249,7 +325,29 @@ export const actions = {
             if (item) item.quantite = newQty;
         }
 
-        const computed = await computeStagedOrder(params.id, stagedItems);
+        const computed = await computeStagedOrder(params.id, stagedItems, retainedFreeLineIds);
+        return { success: true, ...computed };
+    },
+
+    removeFreeItem: async ({ request, params, locals }) => {
+        if (!locals.user || locals.user.role !== 'ADMIN') return fail(403);
+
+        const formData = await request.formData();
+        const currentItemsRaw = formData.get('currentItems');
+        const lineId = Number(formData.get('id_ligne_commande'));
+        const orderItems = JSON.parse(currentItemsRaw || '[]');
+        const stagedItems = orderItems.filter(i => !i.is_promo_line);
+        const retainedFreeLineIds = extraireIdsLignesGratuites(orderItems);
+
+        if (!Number.isInteger(lineId) || !retainedFreeLineIds.includes(lineId)) {
+            return fail(400, { error: 'Ligne gratuite invalide.' });
+        }
+
+        const computed = await computeStagedOrder(
+            params.id,
+            stagedItems,
+            retainedFreeLineIds.filter(id => id !== lineId)
+        );
         return { success: true, ...computed };
     },
 
@@ -259,7 +357,9 @@ export const actions = {
         const quantite = parseInt(formData.get('quantite'));
         const currentItemsRaw = formData.get('currentItems');
 
-        let stagedItems = JSON.parse(currentItemsRaw || '[]').filter(i => !i.is_promo_line);
+        const orderItems = JSON.parse(currentItemsRaw || '[]');
+        let stagedItems = orderItems.filter(i => !i.is_promo_line);
+        const retainedFreeLineIds = extraireIdsLignesGratuites(orderItems);
 
         if (!produitId || isNaN(quantite) || quantite <= 0) return fail(400, { error: "Quantité invalide" });
 
@@ -270,7 +370,7 @@ export const actions = {
             stagedItems.push({ numero_produit: produitId, quantite });
         }
 
-        const computed = await computeStagedOrder(params.id, stagedItems);
+        const computed = await computeStagedOrder(params.id, stagedItems, retainedFreeLineIds);
         return { success: true, ...computed };
     },
 
@@ -279,8 +379,10 @@ export const actions = {
         const currentItemsRaw = formData.get('currentItems');
         const statut = formData.get('statut');
 
-        const stagedItems = JSON.parse(currentItemsRaw || '[]').filter(i => !i.is_promo_line);
-        const computed = await computeStagedOrder(params.id, stagedItems);
+        const orderItems = JSON.parse(currentItemsRaw || '[]');
+        const stagedItems = orderItems.filter(i => !i.is_promo_line);
+        const retainedFreeLineIds = extraireIdsLignesGratuites(orderItems);
+        const computed = await computeStagedOrder(params.id, stagedItems, retainedFreeLineIds);
 
         if (!computed) return fail(500, { error: "Erreur de calcul applicatif." });
 
@@ -306,7 +408,9 @@ export const actions = {
 
                 await sql`
                     UPDATE commande 
-                    SET montant_total = ${computed.orderTotal}, frais_livraison = ${computed.fraisLivraison}, transporteur = ${transporteur}, statut = ${statut}, transmis_ftp = false 
+                    SET montant_total = ${computed.orderTotal}, frais_livraison = ${computed.fraisLivraison},
+                        montant_remise_code_promo = ${computed.montantRemiseCodePromo},
+                        transporteur = ${transporteur}, statut = ${statut}, transmis_ftp = false
                     WHERE numero_commande = ${params.id}
                 `;
             });

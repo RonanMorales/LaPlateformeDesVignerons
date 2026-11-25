@@ -259,7 +259,7 @@
 				</h3>
 				{#if form?.success}
 					<div
-						class="mt-4 alert rounded-xl border-none bg-[#41C951] font-bold alert-success shadow-md"
+						class="mt-4 alert rounded-xl border-none bg-[#41C951] font-bold alert-[#41C951] shadow-md"
 					>
 						<Icon icon="mdi:check-circle" width="24" />
 						<span>{form.message}</span>
@@ -366,7 +366,7 @@
 		<div class="modal-open modal z-1000">
 			<div class="modal-box border-2 border-primary/20 text-center">
 				<div
-					class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-success/10 text-success"
+					class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#41C951]/10 text-[#41C951]"
 				>
 					<Icon icon="mdi:cart-check" width="40" />
 				</div>
@@ -503,7 +503,7 @@
 
 						{#if hasPromotion}
 							<div
-								class="mb-4 rounded-3xl border border-success/20 bg-success/5 p-4 text-sm text-success shadow-sm"
+								class="mb-4 rounded-3xl border border-success/20 bg-[#41C951]/5 p-4 text-sm text-success shadow-sm"
 							>
 								<div class="mb-3 flex flex-col items-center justify-between gap-3">
 									<div><p class="text-lg font-bold text-gray-800">{p.nom_promo}</p></div>

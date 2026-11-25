@@ -6,6 +6,7 @@
 
 	let { data, form } = $props();
 	let type_promo = $state(PromoType.POURCENTAGE);
+	let typeCodePromo = $state('SAUT_PALIER');
 	let isSubmitting = $state(false);
 
 	let editingPromo = $state(null);
@@ -167,7 +168,7 @@
 				</form>
 
 				{#if form?.success}
-					<div class="mt-4 alert alert-success rounded-xl text-sm">
+					<div class="mt-4 alert alert-[#41C951] rounded-xl text-sm">
 						<Icon icon="material-symbols:check-circle" width="20" /><span>{form.message}</span>
 					</div>
 				{:else if form?.success === false}
@@ -262,5 +263,263 @@
 				{/if}
 			</div>
 		</div>
+
+		<section class="card mt-8 rounded-3xl border border-base-300 bg-white p-6 shadow-sm">
+			<div class="mb-6">
+				<h2 class="text-xl font-bold text-gray-800">Codes promo</h2>
+				<p class="mt-1 text-sm text-base-content/60">
+					Créez des codes de saut de palier, de remise en pourcentage ou de produit offert. La remise
+					en pourcentage se cumule aux promotions produit et remises client, hors livraison.
+				</p>
+			</div>
+
+			<div class="grid grid-cols-1 gap-8 lg:grid-cols-3">
+				<form
+					method="POST"
+					action="?/creerCodePromo"
+					use:enhance={() => {
+						isSubmitting = true;
+						return async ({ update }) => {
+							isSubmitting = false;
+							await update();
+						};
+					}}
+					class="space-y-4 lg:col-span-1"
+				>
+					<div class="form-control">
+						<label class="label text-sm font-semibold text-gray-700" for="code_promo_admin">
+							Code promo
+						</label>
+						<input
+							id="code_promo_admin"
+							name="code"
+							type="text"
+							required
+							maxlength="50"
+							pattern="[A-Za-z0-9][A-Za-z0-9_-]*"
+							placeholder="Ex. VINS2026"
+							autocomplete="off"
+							class="input input-bordered w-full rounded-xl uppercase"
+						/>
+					</div>
+
+					<div class="form-control">
+						<label class="label text-sm font-semibold text-gray-700" for="type_code_promo">
+							Type d’offre
+						</label>
+						<select
+							id="type_code_promo"
+							name="type_offre"
+							bind:value={typeCodePromo}
+							class="select select-bordered w-full rounded-xl"
+						>
+							<option value="SAUT_PALIER">Saut de palier</option>
+							<option value="POURCENTAGE_COMMANDE">Remise sur la commande (%)</option>
+							<option value="PRODUIT_OFFERT">Produit offert</option>
+						</select>
+					</div>
+
+					{#if typeCodePromo === 'POURCENTAGE_COMMANDE'}
+						<div class="form-control">
+							<label class="label text-sm font-semibold text-gray-700" for="code_promo_pourcentage">
+								Pourcentage de remise
+							</label>
+							<input
+								id="code_promo_pourcentage"
+								name="pourcentage_reduction"
+								type="number"
+								min="0.01"
+								max="100"
+								step="0.01"
+								required
+								placeholder="Ex. 10"
+								class="input input-bordered w-full rounded-xl"
+							/>
+							<p class="mt-1 text-xs text-gray-500">
+								Appliqué au total HT des produits, hors livraison et après les autres remises.
+							</p>
+						</div>
+					{:else if typeCodePromo === 'PRODUIT_OFFERT'}
+						<div class="form-control">
+							<label class="label text-sm font-semibold text-gray-700" for="produit_code_offert">
+								Produit offert
+							</label>
+							<select
+								id="produit_code_offert"
+								name="numero_produit_offert"
+								required
+								class="select select-bordered w-full rounded-xl"
+							>
+								<option value="" disabled selected>Choisir un produit</option>
+								{#each data.produitsCodePromo ?? [] as produit}
+									<option value={produit.numero_produit}>
+										{produit.nom} (#{produit.numero_produit})
+									</option>
+								{/each}
+							</select>
+						</div>
+						<div class="form-control">
+							<label class="label text-sm font-semibold text-gray-700" for="quantite_code_offerte">
+								Quantité offerte
+							</label>
+							<input
+								id="quantite_code_offerte"
+								name="quantite_offerte"
+								type="number"
+								min="1"
+								step="1"
+								required
+								placeholder="Ex. 6"
+								class="input input-bordered w-full rounded-xl"
+							/>
+						</div>
+					{/if}
+
+					<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+						<div class="form-control">
+							<label class="label text-sm font-semibold text-gray-700" for="code_promo_debut">
+								Date de début
+							</label>
+							<input
+								id="code_promo_debut"
+								name="date_debut"
+								type="datetime-local"
+								required
+								class="input input-bordered w-full rounded-xl"
+							/>
+						</div>
+						<div class="form-control">
+							<label class="label text-sm font-semibold text-gray-700" for="code_promo_fin">
+								Date de fin
+							</label>
+							<input
+								id="code_promo_fin"
+								name="date_fin"
+								type="datetime-local"
+								required
+								class="input input-bordered w-full rounded-xl"
+							/>
+						</div>
+					</div>
+
+					<div class="form-control">
+						<label
+							class="label text-sm font-semibold text-gray-700"
+							for="code_promo_limite"
+						>
+							Limite d’utilisations (facultative)
+						</label>
+						<input
+							id="code_promo_limite"
+							name="limite_utilisations"
+							type="number"
+							min="1"
+							step="1"
+							placeholder="Illimitée"
+							class="input input-bordered w-full rounded-xl"
+						/>
+					</div>
+
+					<label class="label cursor-pointer justify-start gap-3">
+						<input
+							type="checkbox"
+							name="actif"
+							class="checkbox checkbox-primary"
+							checked
+						/>
+						<span class="label-text font-medium">Activer ce code dès sa création</span>
+					</label>
+
+					<button type="submit" disabled={isSubmitting} class="btn w-full rounded-xl btn-primary">
+						{#if isSubmitting}
+							<span class="loading loading-spinner loading-xs"></span>
+						{:else}
+							<Icon icon="material-symbols:add-circle-outline-rounded" width="20" />
+							Créer le code promo
+						{/if}
+					</button>
+
+				</form>
+
+				<div class="overflow-x-auto lg:col-span-2">
+					{#if data.codesPromo?.length > 0}
+						<table class="table w-full">
+							<thead>
+								<tr class="bg-base-100">
+									<th>Code</th>
+									<th>Offre</th>
+									<th>Validité</th>
+									<th>Utilisations</th>
+									<th>État</th>
+									<th class="text-center">Action</th>
+								</tr>
+							</thead>
+							<tbody>
+								{#each data.codesPromo as codePromo (codePromo.id)}
+									<tr>
+										<td class="font-bold uppercase">{codePromo.code}</td>
+										<td class="text-sm">
+											{#if codePromo.type_offre === 'SAUT_PALIER'}
+												Saut de palier
+											{:else if codePromo.type_offre === 'POURCENTAGE_COMMANDE'}
+												-{codePromo.pourcentage_reduction}% sur le total HT
+											{:else if codePromo.type_offre === 'PRODUIT_OFFERT'}
+												{codePromo.quantite_offerte} × {codePromo.produit_offert_nom ?? `produit #${codePromo.numero_produit_offert}`}
+											{/if}
+										</td>
+										<td class="text-xs">
+											{new Date(codePromo.date_debut).toLocaleString('fr-FR')}<br />
+											au {new Date(codePromo.date_fin).toLocaleString('fr-FR')}
+										</td>
+										<td class="text-sm">
+											{codePromo.nb_utilisations} /
+											{codePromo.limite_utilisations ?? 'Illimité'}
+										</td>
+										<td>
+											<span
+												class="badge {codePromo.actif
+													? 'badge-[#41C951]'
+													: 'badge-ghost'}"
+											>
+												{codePromo.actif ? 'Actif' : 'Désactivé'}
+											</span>
+										</td>
+										<td class="text-center">
+											<form method="POST" action="?/basculerCodePromo" use:enhance>
+												<input type="hidden" name="id" value={codePromo.id} />
+												<input
+													type="hidden"
+													name="actif"
+													value={codePromo.actif ? 'false' : 'true'}
+												/>
+												<button
+													type="submit"
+													class="btn btn-xs {codePromo.actif
+														? 'btn-outline btn-error'
+														: 'btn-outline btn-[#41C951]'}"
+												>
+													{codePromo.actif ? 'Désactiver' : 'Activer'}
+												</button>
+											</form>
+										</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					{:else}
+						<div
+							class="rounded-2xl border-2 border-dashed border-base-200 py-12 text-center text-gray-400 italic"
+						>
+							Aucun code promo créé.
+						</div>
+					{/if}
+				</div>
+			</div>
+			{#if form?.codeSuccess}
+				<div class="mt-4 alert alert-[#41C951] rounded-xl text-sm">{form.codeMessage}</div>
+			{:else if form?.codeError}
+				<div class="mt-4 alert alert-error rounded-xl text-sm">{form.codeError}</div>
+			{/if}
+		</section>
 	</div>
 </div>

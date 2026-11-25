@@ -26,11 +26,11 @@
 	}
 
 	function obtenirTotalLigne(item) {
-		return Number(item.total_ht || Number(item.prix_unitaire) * item.quantite);
+		return Number(item.total_ht ?? Number(item.prix_unitaire ?? 0) * item.quantite);
 	}
 
 	function obtenirPrixUnitaireFinal(item) {
-		return Number(item.prix_unitaire_ht_final || item.prix_unitaire);
+		return Number(item.prix_unitaire_ht_final ?? item.prix_unitaire ?? 0);
 	}
 </script>
 
@@ -38,7 +38,7 @@
 	<div class="modal-open modal z-60">
 		<div class="modal-box border-2 border-primary/20 text-center">
 			<div
-				class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-success/10 text-success"
+				class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#41C951]/10 text-[#41C951]"
 			>
 				<Icon icon="mdi:cart-check" width="40" />
 			</div>
@@ -74,7 +74,7 @@
 
 	{#each items as item (item.id_ligne || item.numero_produit)}
 		{@const enRupture = item.quantite <= 0}
-		{@const prixBaseUnit = Number(item.prix_unitaire_ht_brut || item.prix_unitaire)}
+		{@const prixBaseUnit = Number(item.prix_unitaire_ht_brut ?? item.prix_unitaire ?? 0)}
 		{@const prixFinalUnit = obtenirPrixUnitaireFinal(item)}
 		{@const totalLigne = obtenirTotalLigne(item)}
 		{@const aReduction = prixFinalUnit < prixBaseUnit}
@@ -131,7 +131,7 @@
 				>
 					<span class="text-xs font-bold text-gray-400 uppercase md:hidden">{labels.col2} :</span>
 					<div class="text-center font-medium">
-						{#if mode === 'cart'}
+						{#if mode === 'cart' && !item.is_promo_line}
 							<div
 								class="inline-flex items-center gap-2 rounded-xl border border-base-200 bg-secondary px-2 py-1"
 							>
@@ -189,7 +189,7 @@
 							</div>
 						{:else}
 							<span class="text-sm font-bold text-gray-700 md:text-base">
-								{mode === 'detail'
+								{mode === 'detail' || item.is_promo_line
 									? `x ${item.quantite}`
 									: new Date(item.date_derniere_commande).toLocaleDateString('fr-FR')}
 							</span>

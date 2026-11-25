@@ -561,7 +561,7 @@
 		></form>
 
 		{#if form?.success}
-			<div class="mt-6 alert rounded-2xl bg-[#41C951] alert-success text-white shadow-sm">
+			<div class="mt-6 alert rounded-2xl bg-[#41C951] alert-[#41C951] text-white shadow-sm">
 				<Icon icon="material-symbols:check-circle-outline-rounded" width="24" />
 				<span>{form.message}</span>
 			</div>

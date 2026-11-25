@@ -195,7 +195,7 @@
 					>
 						<form method="POST" action="?/updatePassword" use:enhance novalidate class="space-y-6">
 							{#if form?.success || form?.resetSent}
-								<div class="alert rounded-xl text-sm alert-success shadow-sm">
+								<div class="alert rounded-xl text-sm alert-[#41C951] shadow-sm">
 									<Icon icon="mdi:check-circle" width="20" />
 									<span>{form.message || 'Lien de réinitialisation envoyé !'}</span>
 								</div>

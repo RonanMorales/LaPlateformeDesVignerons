@@ -188,7 +188,7 @@
                                 <div class="flex min-w-0 flex-1 items-center gap-3">
                                     <img src={item.image_url || '/placeholder-wine.png'} alt={item.nom} class="h-14 w-10 shrink-0 rounded-lg border bg-white object-contain p-1" />
                                     <div class="min-w-0">
-                                        <p class="truncate text-sm font-bold text-gray-800 {item.is_promo_line ? 'text-success italic' : ''}">
+                                        <p class="truncate text-sm font-bold text-gray-800 {item.is_promo_line ? 'text-[#41C951] italic' : ''}">
                                             {item.nom}
                                         </p>
                                         <p class="mt-0.5 font-mono text-[11px] text-gray-400">
@@ -221,7 +221,7 @@
                                             </form>
                                         </div>
                                     {:else}
-                                        <div class="badge gap-1 rounded-xl px-3 py-3 text-xs font-bold text-white badge-success">
+                                        <div class="badge gap-1 rounded-xl px-3 py-3 text-xs font-bold text-white badge-[#41C951]">
                                             <Icon icon="mdi:gift-outline" /> Offert : {item.quantite}
                                         </div>
                                     {/if}
@@ -243,7 +243,7 @@
                                                 Total : {Number(item.total_ht || 0).toFixed(2)} €
                                             </p>
                                         {:else}
-                                            <span class="text-xs font-bold tracking-wider text-success uppercase">Gratuité Offerte</span>
+                                            <span class="text-xs font-bold tracking-wider text-[#41C951] uppercase">Gratuité Offerte</span>
                                         {/if}
                                     </div>
 

@@ -141,6 +141,22 @@
 							/>
 						</div>
 					</div>
+					<div class="form-control">
+						<label class="label cursor-pointer justify-start gap-3">
+							<input
+								type="checkbox"
+								name="saut_palier_auto"
+								class="toggle toggle-primary"
+								checked={client.saut_palier_auto ?? false}
+							/>
+							<div>
+								<span class="label-text font-bold">Saut de palier automatique</span>
+								<span class="block text-xs text-gray-500">
+									Applique le palier tarifaire supérieur (produit #520 sur le bon de commande).
+								</span>
+							</div>
+						</label>
+					</div>
 				</div>
 
 				<div

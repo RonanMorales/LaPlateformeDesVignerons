@@ -390,7 +390,7 @@
 		</form>
 		
 		{#if form?.success}
-			<div class="mt-10 alert rounded-xl alert-success shadow-md">
+			<div class="mt-10 alert rounded-xl alert-[#41C951] shadow-md">
 				<Icon icon="mdi:check-circle" width="24" />
 				<span>{form.message}</span>
 			</div>

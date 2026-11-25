@@ -28,7 +28,7 @@
 		</header>
 
 		<div
-			class="tabs-boxed mb-8 tabs max-w-md rounded-2xl border border-base-200 bg-white p-1 shadow-sm flex"
+			class="tabs-boxed mb-8 tabs flex max-w-md rounded-2xl border border-base-200 bg-white p-1 shadow-sm"
 		>
 			<button
 				onclick={() => (activeFormTab = 'manuel')}
@@ -148,8 +148,7 @@
 								class="select-bordered select w-full rounded-xl bg-white focus:border-primary focus:outline-none"
 							>
 								<option value={CodeTarif.PRO_FRANCO}>{CodeTarif.PRO_FRANCO}</option>
-								<option value={CodeTarif.REVENDEURS_FRANCO}>{CodeTarif.REVENDEURS_FRANCO}</option
-								>
+								<option value={CodeTarif.REVENDEURS_FRANCO}>{CodeTarif.REVENDEURS_FRANCO}</option>
 							</select>
 						</div>
 
@@ -168,6 +167,17 @@
 								class="input-bordered input w-full rounded-xl bg-white focus:border-primary focus:outline-none"
 							/>
 						</div>
+					</div>
+					<div class="form-control">
+						<label class="label cursor-pointer justify-start gap-3">
+							<input type="checkbox" name="saut_palier_auto" class="toggle toggle-primary" />
+							<div>
+								<span class="label-text font-bold">Saut de palier automatique</span>
+								<span class="block text-xs text-gray-500">
+									Applique le palier tarifaire supérieur (produit #520 sur le bon de commande).
+								</span>
+							</div>
+						</label>
 					</div>
 
 					<div class="flex justify-end border-t border-base-200 pt-6">

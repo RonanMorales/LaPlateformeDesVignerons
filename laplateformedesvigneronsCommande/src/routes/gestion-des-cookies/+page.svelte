@@ -28,7 +28,7 @@
 
 				<div class="bg-base-50 mb-6 rounded-lg border border-base-200 p-6">
 					<div class="mb-2 flex items-center gap-2">
-						<Icon icon="mdi:check-circle" class="text-success" width="24" />
+						<Icon icon="mdi:check-circle" class="text-[#41C951]" width="24" />
 						<h3 class="text-lg font-bold text-black">
 							Cookies strictement nécessaires (Techniques)
 						</h3>

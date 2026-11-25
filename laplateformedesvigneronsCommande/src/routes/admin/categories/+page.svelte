@@ -115,12 +115,12 @@
 											{#if cat.parent_id}
 												{categoriesMap.get(cat.parent_id) || `ID #${cat.parent_id}`}
 											{:else}
-												<span class="text-gray-300 italic">— Racine</span>
+												<span class="text-gray-300 italic">- Racine</span>
 											{/if}
 										</td>
 										<td class="text-center">
 											{#if cat.est_cochable}
-												<div class="badge badge-success badge-sm text-white font-bold gap-1 rounded-md px-2">
+												<div class="badge badge-[#41C951] badge-sm text-white font-bold gap-1 rounded-md px-2">
 													OUI
 												</div>
 											{:else}
@@ -244,7 +244,7 @@
 								bind:value={parentId}
 								class="select-bordered select w-full rounded-xl bg-white focus:border-primary focus:outline-none font-medium"
 							>
-								<option value="">— Aucune (Catégorie racine / principale)</option>
+								<option value="">- Aucune (Catégorie racine / principale)</option>
 								{#each categories.filter(c => c.id_categorie !== idCategorie) as c}
 									<option value={c.id_categorie.toString()}>
 										{c.parent_id ? '↳ ' : ''}{c.nom}

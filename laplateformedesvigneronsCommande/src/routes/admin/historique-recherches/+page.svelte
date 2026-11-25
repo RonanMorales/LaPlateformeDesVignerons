@@ -46,7 +46,7 @@
 						<td class="font-medium">"{item.terme_recherche}"</td>
 						<td class="text-center">
 							<span
-								class="badge {item.nb_resultats > 0 ? 'badge-success' : 'badge-error'} badge-sm"
+								class="badge {item.nb_resultats > 0 ? 'badge-[#41C951]' : 'badge-error'} badge-sm"
 							>
 								{item.nb_resultats}
 							</span>

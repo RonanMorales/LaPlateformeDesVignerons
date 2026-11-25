@@ -21,3 +21,6 @@ export const StatutCommande = {
     LIVRER: 'LIVRER',
     ANNULER: 'ANNULER'
 };
+
+export const ID_PRODUIT_SAUT_PALIER = 520;
+export const PALIERS_QUANTITE = [36, 90, 150, 360];

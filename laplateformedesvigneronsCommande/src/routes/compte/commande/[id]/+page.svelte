@@ -8,17 +8,16 @@
 
 	const order = $derived(data.order);
 	const tauxRemise = $derived(Number(data.tauxRemise) || 0);
+	const tauxRemiseCodePromo = $derived(Number(data.tauxRemiseCodePromo) || 0);
+	const montantRemiseCodePromo = $derived(Number(order?.montant_remise_code_promo) || 0);
 
 	const items = $derived(
 		(data.items || []).map((item, index) => ({
 			...item,
 			id_ligne: item.id_ligne_commande || `line-${index}`,
 
-			numero_produit:
-				item.prix_unitaire_ht_final === 0 ? `${item.numero_produit}-offert` : item.numero_produit,
-
 			nom:
-				item.prix_unitaire_ht_final === 0 && !item.nom.includes('(Offert)')
+				Number(item.prix_unitaire_ht_final) === 0 && !item.nom.includes('(Offert)')
 					? `${item.nom} (Offert - Promotion)`
 					: item.nom
 		}))
@@ -32,26 +31,30 @@
 	let remisesCalculees = $derived.by(() => {
 		let totalClient = 0;
 		let totalPromo = 0;
+		let totalBrut = 0;
+		const tauxCode = tauxRemiseCodePromo / 100;
 
 		for (const item of items) {
-			const remiseTotalLigne =
-				(Number(item.prix_unitaire_ht_brut) - Number(item.prix_unitaire_ht_final)) * item.quantite;
+			const brut = Number(item.prix_unitaire_ht_brut) || 0;
+			const final = Number(item.prix_unitaire_ht_final) || 0;
+			const quantite = Number(item.quantite) || 0;
+			totalBrut += brut * quantite;
 
-			if (Number(item.prix_unitaire_ht_final) === 0) {
-				totalPromo += Number(item.prix_unitaire_ht_brut) * item.quantite;
-				continue;
-			}
+			if (tauxCode >= 1) continue;
 
-			if (item.eligible_remise_speciale && tauxRemise > 0) {
-				const prixAvecPromoSeule = Number(item.prix_unitaire_ht_final) / (1 - tauxRemise / 100);
-				const remiseClientLigne =
-					(prixAvecPromoSeule - Number(item.prix_unitaire_ht_final)) * item.quantite;
+			const prixApresCodePromo = tauxCode > 0 ? final / (1 - tauxCode) : final;
+			const tauxCompte =
+				item.eligible_remise_speciale && tauxRemise > 0 ? tauxRemise / 100 : 0;
+			const prixAvantRemiseCompte =
+				tauxCompte > 0 && tauxCompte < 1 ? prixApresCodePromo / (1 - tauxCompte) : prixApresCodePromo;
 
-				totalClient += remiseClientLigne;
-				totalPromo += Math.max(0, remiseTotalLigne - remiseClientLigne);
-			} else {
-				totalPromo += remiseTotalLigne;
-			}
+			totalClient += Math.max(0, prixAvantRemiseCompte - prixApresCodePromo) * quantite;
+			totalPromo += Math.max(0, brut - prixAvantRemiseCompte) * quantite;
+		}
+
+		if (tauxCode >= 1) {
+			totalClient = 0;
+			totalPromo = Math.max(0, totalBrut - montantRemiseCodePromo);
 		}
 
 		return { client: totalClient, promo: totalPromo };
@@ -59,7 +62,9 @@
 
 	const montantRemiseClient = $derived(remisesCalculees.client);
 	const montantRemisesProduit = $derived(remisesCalculees.promo);
-	const totalRemiseHT = $derived(montantRemiseClient + montantRemisesProduit);
+	const totalRemiseHT = $derived(
+		montantRemiseClient + montantRemisesProduit + montantRemiseCodePromo
+	);
 </script>
 
 <svelte:head>
@@ -139,7 +144,7 @@
 			</div>
 
 			{#if montantRemisesProduit > 0.005}
-				<div class="flex justify-between text-sm font-medium text-success">
+				<div class="flex justify-between text-sm font-medium text-[#41C951]">
 					<span>Remises produit</span>
 					<span>- {montantRemisesProduit.toFixed(2)} €</span>
 				</div>
@@ -151,6 +156,13 @@
 				>
 					<span>Remise compte client (-{tauxRemise}%)</span>
 					<span>- {montantRemiseClient.toFixed(2)} €</span>
+				</div>
+			{/if}
+
+			{#if Number(order?.montant_remise_code_promo) > 0.005}
+				<div class="flex justify-between rounded-lg border border-[#41C951]/10 bg-[#41C951]/5 p-1.5 text-sm font-bold text-[#41C951]">
+					<span>Remise code promo (incluse dans les lignes)</span>
+					<span>- {Number(order.montant_remise_code_promo).toFixed(2)} €</span>
 				</div>
 			{/if}
 

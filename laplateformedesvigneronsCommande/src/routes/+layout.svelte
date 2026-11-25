@@ -114,7 +114,7 @@
 	{#if showLoginToast}
 		<div class="toast toast-center toast-top z-[100] mt-24">
 			<div
-				class="animate-in slide-in-from-top-4 fade-in alert flex items-center gap-2 rounded-2xl border-none bg-[#41C951] px-6 py-4 alert-success text-white shadow-xl duration-500"
+				class="animate-in slide-in-from-top-4 fade-in alert flex items-center gap-2 rounded-2xl border-none px-6 py-4 bg-[#41C951] alert-[#41C951] text-white shadow-xl duration-500"
 			>
 				<Icon icon="mdi:hand-wave-outline" width="24" />
 				<span class="text-sm font-bold md:text-base">{loginToastMessage}</span>

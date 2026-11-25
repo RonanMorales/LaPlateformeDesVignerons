@@ -1,4 +1,38 @@
 import sql from '$lib/server/db';
+import { ID_PRODUIT_SAUT_PALIER, PALIERS_QUANTITE } from '$lib/constants.js';
+
+export function getIndexPalier(totalBouteillesEligibles) {
+    if (totalBouteillesEligibles >= 360) return 3;
+    if (totalBouteillesEligibles >= 150) return 2;
+    if (totalBouteillesEligibles >= 90) return 1;
+    return 0;
+}
+
+export function calculerSautPalier(totalBouteillesEligibles, { sautPalierAuto = false, codePromoValide = false }) {
+    const indexBase = getIndexPalier(totalBouteillesEligibles);
+    const sautDemande = Boolean(sautPalierAuto) || Boolean(codePromoValide);
+
+    const indexEffectif = sautDemande ? Math.min(indexBase + 1, PALIERS_QUANTITE.length - 1) : indexBase;
+    const aSauteUnPalier = indexEffectif > indexBase;
+
+    const palierBase = PALIERS_QUANTITE[indexBase];
+    const palierEffectif = PALIERS_QUANTITE[indexEffectif];
+
+    return {
+        indexBase,
+        indexEffectif,
+        palierBase,
+        palierEffectif,
+        aSauteUnPalier,
+        bouteillesManquantes: aSauteUnPalier ? Math.max(0, palierEffectif - totalBouteillesEligibles) : 0
+    };
+}
+
+export function getPrixParIndexPalier(produit, indexPalier, isRevendeur) {
+    const prefix = isRevendeur ? 'tarif_rev_' : 'tarif_pro_';
+    const numeroPalier = indexPalier + 1;
+    return Number(produit[`${prefix}${numeroPalier}`]) || 0;
+}
 
 export async function ajouterProduitAuPanier(userId, produitId, quantite) {
     try {

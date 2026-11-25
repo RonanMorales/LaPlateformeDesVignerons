@@ -35,7 +35,7 @@
 				{/if}
 
 				{#if form?.resetSent}
-					<div class="mb-4 alert text-sm alert-success">
+					<div class="mb-4 alert text-sm alert-[#41C951]">
 						<Icon icon="mdi:check-circle" width="20" />
 						<span>Lien de réinitialisation envoyé !</span>
 					</div>
