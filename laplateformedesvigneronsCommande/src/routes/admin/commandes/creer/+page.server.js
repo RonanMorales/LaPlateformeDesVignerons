@@ -1,6 +1,10 @@
 import sql from '$lib/server/db.js';
 import { fail, redirect } from '@sveltejs/kit';
 import { StatutCommande, CodeTarif } from '$lib/constants.js';
+import {
+    getGroupesTarifDegressif,
+    getPalierTarif
+} from '$lib/server/tarifDegressif.js';
 
 async function computeStagedOrder(idClient, stagedItems) {
     if (!idClient) return { items: [], orderTotal: 0, fraisLivraison: 0, tauxRemise: 0, montantRemiseClient: 0 };
@@ -43,6 +47,12 @@ async function computeStagedOrder(idClient, stagedItems) {
         WHERE p.numero_produit = ANY(${productIds})
     `;
     const prodMap = new Map(productsInfo.map(p => [p.numero_produit, p]));
+    const groupesTarifProduits = await getGroupesTarifDegressif(productIds);
+    for (const produit of productsInfo) {
+        const groupe = groupesTarifProduits.get(Number(produit.numero_produit));
+        produit.eligible_tarif_degressif = groupe?.eligible === true;
+        produit.categorie_palier_exclue = groupe?.categorieExclue ?? null;
+    }
 
     for (const item of stagedItems) {
         const pInfo = prodMap.get(parseInt(item.numero_produit));
@@ -90,6 +100,7 @@ async function computeStagedOrder(idClient, stagedItems) {
     });
 
     let totalEligibleQty = 0;
+    const quantitesParCategorie = new Map();
     for (const item of stagedItems) {
         const pInfo = prodMap.get(parseInt(item.numero_produit));
         if (!pInfo) continue;
@@ -101,16 +112,18 @@ async function computeStagedOrder(idClient, stagedItems) {
             extra = (Number(pInfo.quantite_offerte) || 0) * multiplicateur;
         }
 
-        if (pInfo.eligible_tarif_degressif) {
+        if (pInfo.categorie_palier_exclue !== null) {
+            const categorie = Number(pInfo.categorie_palier_exclue);
+            quantitesParCategorie.set(
+                categorie,
+                (quantitesParCategorie.get(categorie) || 0) + Number(item.quantite) + extra
+            );
+        } else if (pInfo.eligible_tarif_degressif) {
             totalEligibleQty += item.quantite + extra;
         }
     }
 
-    let tier = 1;
-    if (totalEligibleQty >= 360) tier = 4;
-    else if (totalEligibleQty >= 150) tier = 3;
-    else if (totalEligibleQty >= 90) tier = 2;
-    else if (totalEligibleQty >= 36) tier = 1;
+    const tier = getPalierTarif(totalEligibleQty);
 
     let totalHTLignesNet = 0;
     let montantRemiseClientGlobal = 0;
@@ -124,7 +137,10 @@ async function computeStagedOrder(idClient, stagedItems) {
         totalBouteillesPourLivraison += item.quantite;
 
         const prefix = codeTarif === CodeTarif.REVENDEURS_FRANCO ? 'tarif_rev_' : 'tarif_pro_';
-        const prixDuPalier = Number(pInfo[prefix + tier]) || 0;
+        const tierProduit = pInfo.categorie_palier_exclue !== null
+            ? getPalierTarif(quantitesParCategorie.get(Number(pInfo.categorie_palier_exclue)) || 0)
+            : tier;
+        const prixDuPalier = Number(pInfo[prefix + tierProduit]) || 0;
 
         let prixFinalUnitaire = prixDuPalier;
         if (pInfo.type_promo) {

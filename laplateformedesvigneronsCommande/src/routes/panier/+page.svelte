@@ -79,9 +79,20 @@
 				: 0)
 	);
 
-	let sautDemande = $derived(
-		Boolean(user?.saut_palier_auto) || data.promoActive?.type_offre === 'SAUT_PALIER'
+	let nombrePaliersSautesCodePromo = $derived.by(() => {
+		if (data.promoActive?.type_offre === 'SAUT_PALIER') return 1;
+		if (
+			data.promoActive?.type_offre === 'SAUT_PALIER_CONDITIONNEL' &&
+			totalBouteillesEligibles >= Number(data.promoActive.seuil_bouteilles)
+		) {
+			return Number(data.promoActive.nombre_paliers_sautes) || 0;
+		}
+		return 0;
+	});
+	let nombrePaliersSautes = $derived(
+		Math.max(user?.saut_palier_auto ? 1 : 0, nombrePaliersSautesCodePromo)
 	);
+	let sautDemande = $derived(nombrePaliersSautes > 0);
 
 	let infosSautLive = $derived.by(() => {
 		let indexBase = 0;
@@ -89,8 +100,8 @@
 		else if (totalBouteillesEligibles >= 150) indexBase = 2;
 		else if (totalBouteillesEligibles >= 90) indexBase = 1;
 
-		const indexEffectif = sautDemande
-			? Math.min(indexBase + 1, paliersDegressifs.length - 1)
+		const indexEffectif = sautDemande && totalBouteillesEligibles > 0
+			? Math.min(indexBase + nombrePaliersSautes, paliersDegressifs.length - 1)
 			: indexBase;
 
 		const aSauteUnPalier = indexEffectif > indexBase;
@@ -109,13 +120,40 @@
 	let indexPalierEffectif = $derived(infosSautLive.indexEffectif);
 	let tierActuel = $derived(indexPalierEffectif + 1);
 
-	function getPrixTier(item, tier = tierActuel) {
+	function getTotalCategoriePalier(categorie) {
+		const idCategorie = Number(categorie);
+		const totalItems = items.reduce((acc, item) => {
+			if (Number(item.categorie_palier_exclue) !== idCategorie) return acc;
+			return acc + (Number(item.quantite) || 0);
+		}, 0);
+		const promoOfferte =
+			data.promoActive?.type_offre === 'PRODUIT_OFFERT' &&
+			Number(data.promoActive.produit_offert_categorie_palier_exclue) === idCategorie
+				? Number(data.promoActive.quantite_offerte) || 0
+				: 0;
+		return totalItems + promoOfferte;
+	}
+
+	function getPalierPourQuantite(quantite) {
+		if (quantite >= 360) return 4;
+		if (quantite >= 150) return 3;
+		if (quantite >= 90) return 2;
+		return 1;
+	}
+
+	function getPalierPourItem(item) {
+		return item.categorie_palier_exclue !== null && item.categorie_palier_exclue !== undefined
+			? getPalierPourQuantite(getTotalCategoriePalier(item.categorie_palier_exclue))
+			: tierActuel;
+	}
+
+	function getPrixTier(item, tier = getPalierPourItem(item)) {
 		if (item.is_promo_line) return 0;
 		const prefix = item.code_tarif?.includes('REVENDEURS') ? 'tarif_rev_' : 'tarif_pro_';
 		return Number(item[prefix + tier]) || 0;
 	}
 
-	function calculerPrixUnitaire(item, tier = tierActuel, remise = tauxRemise) {
+	function calculerPrixUnitaire(item, tier = getPalierPourItem(item), remise = tauxRemise) {
 		if (item.is_promo_line) return { brut: 0, final: 0 };
 		const prixDeBase = getPrixTier(item, tier);
 		let prixUnitaireFinal = prixDeBase;
@@ -135,13 +173,12 @@
 	}
 
 	$effect(() => {
-		const tier = tierActuel;
 		const remise = tauxRemise;
 
 		for (const item of items) {
 			if (item.is_promo_line) continue;
 			const qte = Number(item.quantite) || 0;
-			const prix = calculerPrixUnitaire(item, tier, remise);
+			const prix = calculerPrixUnitaire(item, getPalierPourItem(item), remise);
 			const totalLigne = prix.final * qte;
 			const remiseUnitaire = prix.brut - prix.final;
 
@@ -246,7 +283,8 @@
 							montant_remise_unitaire: 0,
 							prix_unitaire_ht_final: 0,
 							is_promo_line: true,
-							eligible_tarif_degressif: parentItem.eligible_tarif_degressif
+							eligible_tarif_degressif: parentItem.eligible_tarif_degressif,
+							categorie_palier_exclue: parentItem.categorie_palier_exclue
 						});
 					}
 				} else if (promoIndex !== -1) {
@@ -445,6 +483,9 @@
 						<span>
 							{#if user?.saut_palier_auto}
 								Votre compte bénéficie du <strong>saut de palier automatique</strong>
+							{:else if data.promoActive?.type_offre === 'SAUT_PALIER_CONDITIONNEL'}
+								Votre code promo débloque <strong>{nombrePaliersSautes} palier(s)</strong>
+								à partir de {data.promoActive.seuil_bouteilles} bouteilles éligibles.
 							{:else}
 								Votre code promo active le <strong>saut de palier</strong>
 							{/if}
@@ -457,57 +498,65 @@
 					</div>
 				{/if}
 
-				<div class="rounded-2xl border border-secondary bg-white p-4">
-					<h3 class="mb-2 text-sm font-bold">Code promotionnel</h3>
-					{#if data.promoActive}
-						<div
-							class="flex items-center justify-between rounded-xl bg-[#41C951]/10 p-3 text-sm text-[#41C951]"
-						>
-							<span class="font-bold">
-								Code {data.promoActive.code} actif : 
-								{#if data.promoActive.type_offre === 'SAUT_PALIER'}
-									{#if user?.saut_palier_auto}
-										saut de palier automatique déjà actif
-									{:else}
-										palier {infosSautLive.palierEffectif} btls
+				{#if data.afficherChampCodePromo}
+					<div class="rounded-2xl border border-secondary bg-white p-4">
+						<h3 class="mb-2 text-sm font-bold">Code promotionnel</h3>
+						{#if data.promoActive}
+							<div
+								class="flex items-center justify-between rounded-xl bg-[#41C951]/10 p-3 text-sm text-[#41C951]"
+							>
+								<span class="font-bold">
+									Code {data.promoActive.code} actif :
+									{#if data.promoActive.type_offre === 'SAUT_PALIER'}
+										{#if user?.saut_palier_auto}
+											saut de palier automatique déjà actif
+										{:else}
+											palier {infosSautLive.palierEffectif} btls
+										{/if}
+									{:else if data.promoActive.type_offre === 'SAUT_PALIER_CONDITIONNEL'}
+										Saut de {data.promoActive.nombre_paliers_sautes} palier(s) dès
+										{data.promoActive.seuil_bouteilles} bouteilles éligibles
+										{#if totalBouteillesEligibles < Number(data.promoActive.seuil_bouteilles)}
+											({Number(data.promoActive.seuil_bouteilles) - totalBouteillesEligibles} restantes)
+										{/if}
+									{:else if data.promoActive.type_offre === 'POURCENTAGE_COMMANDE'}
+										-{data.promoActive.pourcentage_reduction}% sur le total HT des produits
+									{:else if data.promoActive.type_offre === 'PRODUIT_OFFERT'}
+										{data.promoActive.quantite_offerte} × {data.promoActive.produit_offert_nom} offert(s)
 									{/if}
-								{:else if data.promoActive.type_offre === 'POURCENTAGE_COMMANDE'}
-									-{data.promoActive.pourcentage_reduction}% sur le total HT des produits
-								{:else if data.promoActive.type_offre === 'PRODUIT_OFFERT'}
-									{data.promoActive.quantite_offerte} × {data.promoActive.produit_offert_nom} offert(s)
-								{/if}
-							</span>
-							<form method="POST" action="?/retirerCodePromo" use:enhance>
-								<button type="submit" class="btn text-error btn-ghost btn-xs">Retirer</button>
+								</span>
+								<form method="POST" action="?/retirerCodePromo" use:enhance>
+									<button type="submit" class="btn text-error btn-ghost btn-xs">Retirer</button>
+								</form>
+							</div>
+						{:else}
+							<form method="POST" action="?/appliquerCodePromo" use:enhance class="flex gap-2">
+								<input
+									type="text"
+									name="code_promo"
+									placeholder="Ex : BLACKFRIDAY"
+									class="input-bordered input input-sm flex-1 rounded-xl uppercase"
+									autocomplete="off"
+								/>
+								<button type="submit" class="btn rounded-xl btn-sm btn-primary">Appliquer</button>
 							</form>
-						</div>
-					{:else}
-						<form method="POST" action="?/appliquerCodePromo" use:enhance class="flex gap-2">
-							<input
-								type="text"
-								name="code_promo"
-								placeholder="Ex : BLACKFRIDAY"
-								class="input-bordered input input-sm flex-1 rounded-xl uppercase"
-								autocomplete="off"
-							/>
-							<button type="submit" class="btn rounded-xl btn-sm btn-primary">Appliquer</button>
-						</form>
-						{#if form?.promoError}
-							<p class="mt-1 text-xs font-semibold text-error">{form.promoError}</p>
+							{#if form?.promoError}
+								<p class="mt-1 text-xs font-semibold text-error">{form.promoError}</p>
+							{/if}
+							{#if form?.promoSuccess}
+								<p class="mt-1 text-xs font-semibold text-[#41C951]">{form.promoSuccess}</p>
+							{/if}
+							{#if data.promoError}
+								<p class="mt-1 text-xs font-semibold text-error">{data.promoError}</p>
+							{/if}
 						{/if}
-						{#if form?.promoSuccess}
-							<p class="mt-1 text-xs font-semibold text-[#41C951]">{form.promoSuccess}</p>
+						{#if user?.saut_palier_auto && data.promoActive?.type_offre === 'SAUT_PALIER'}
+							<p class="mt-2 text-xs text-gray-500">
+								Le code n’ajoute pas de deuxième saut au bénéfice automatique de votre compte.
+							</p>
 						{/if}
-						{#if data.promoError}
-							<p class="mt-1 text-xs font-semibold text-error">{data.promoError}</p>
-						{/if}
-					{/if}
-					{#if user?.saut_palier_auto && data.promoActive?.type_offre === 'SAUT_PALIER'}
-						<p class="mt-2 text-xs text-gray-500">
-							Le code n’ajoute pas de deuxième saut au bénéfice automatique de votre compte.
-						</p>
-					{/if}
-				</div>
+					</div>
+				{/if}
 
 				{#if prochainPalier}
 					<div class="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-4 shadow-sm">

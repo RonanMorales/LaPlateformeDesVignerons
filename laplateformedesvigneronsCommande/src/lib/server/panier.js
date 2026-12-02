@@ -1,4 +1,5 @@
 import sql from '$lib/server/db';
+import { fail } from '@sveltejs/kit';
 import { ID_PRODUIT_SAUT_PALIER, PALIERS_QUANTITE } from '$lib/constants.js';
 
 export function getIndexPalier(totalBouteillesEligibles) {
@@ -35,6 +36,10 @@ export function getPrixParIndexPalier(produit, indexPalier, isRevendeur) {
 }
 
 export async function ajouterProduitAuPanier(userId, produitId, quantite) {
+    if (Number(produitId) === ID_PRODUIT_SAUT_PALIER) {
+        return fail(400, { message: 'Ce produit technique ne peut pas être ajouté au panier.' });
+    }
+
     try {
         let resultPanier = await sql`
             INSERT INTO panier (id_client)

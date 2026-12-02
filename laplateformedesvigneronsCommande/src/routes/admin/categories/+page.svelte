@@ -120,7 +120,7 @@
 										</td>
 										<td class="text-center">
 											{#if cat.est_cochable}
-												<div class="badge badge-[#41C951] badge-sm text-white font-bold gap-1 rounded-md px-2">
+												<div class="badge bg-[#41C951] badge-sm text-white font-bold gap-1 rounded-md px-2">
 													OUI
 												</div>
 											{:else}

@@ -1,5 +1,6 @@
 import sql from '$lib/server/db.js';
 import { error, redirect } from '@sveltejs/kit';
+import { ID_PRODUIT_SAUT_PALIER } from '$lib/constants.js';
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ params, locals }) {
@@ -49,6 +50,7 @@ export async function load({ params, locals }) {
             LEFT JOIN categorie c2 ON c1.parent_id = c2.id_categorie
             LEFT JOIN categorie c3 ON c2.parent_id = c3.id_categorie
             WHERE lc.numero_commande = ${id}
+              AND lc.numero_produit <> ${ID_PRODUIT_SAUT_PALIER}
             ORDER BY 
                  CAST(COALESCE(CASE 
                      WHEN c3.id_categorie IS NOT NULL THEN c3.ordre 

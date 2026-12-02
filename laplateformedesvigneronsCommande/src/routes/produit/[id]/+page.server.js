@@ -2,7 +2,7 @@ import sql from '$lib/server/db';
 import { error, fail } from '@sveltejs/kit';
 import { ajouterProduitAuPanier } from '$lib/server/panier';
 import { boutonFavoris } from '$lib/server/favoris';
-import { CodeTarif } from '$lib/constants.js';
+import { CodeTarif, ID_PRODUIT_SAUT_PALIER } from '$lib/constants.js';
 import { sendEmail } from '$lib/server/mailer';
 import { emailDemandeReassort } from '$lib/server/email';
 import { env } from '$env/dynamic/private';
@@ -30,7 +30,9 @@ export async function load({ params, locals }) {
             (SELECT COUNT(*) FROM favoris f WHERE f.numero_produit = p.numero_produit AND f.id_client = ${userId}) > 0 as is_favori
         FROM produit p 
         LEFT JOIN promotion promo ON p.id_promotion = promo.id_promotion
-        WHERE p.numero_produit = ${params.id} AND p.actif = TRUE
+        WHERE p.numero_produit = ${params.id}
+          AND p.numero_produit <> ${ID_PRODUIT_SAUT_PALIER}
+          AND p.actif = TRUE
     `;
 
     if (!produit) throw error(404, "Produit non trouvé");

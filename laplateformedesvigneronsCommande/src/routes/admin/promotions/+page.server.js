@@ -15,6 +15,7 @@ export async function load({ locals }) {
 		`;
 		const codesPromo = await sql`
 			SELECT cp.id, cp.code, cp.type_offre, cp.pourcentage_reduction,
+			       cp.seuil_bouteilles, cp.nombre_paliers_sautes,
 			       cp.numero_produit_offert, cp.quantite_offerte, cp.date_debut,
 			       cp.date_fin, cp.actif, cp.nb_utilisations, cp.limite_utilisations,
 			       p.nom AS produit_offert_nom
@@ -55,13 +56,22 @@ export const actions = {
 		const limiteRaw = data.get('limite_utilisations')?.toString().trim() || '';
 		const actif = data.get('actif') === 'on';
 		const limiteUtilisations = limiteRaw === '' ? null : Number(limiteRaw);
+		const seuilBouteillesRaw = data.get('seuil_bouteilles')?.toString().trim() || '';
+		const seuilBouteilles = seuilBouteillesRaw === '' ? null : Number(seuilBouteillesRaw);
+		const paliersSautesRaw = data.get('nombre_paliers_sautes')?.toString().trim() || '';
+		const nombrePaliersSautes = paliersSautesRaw === '' ? null : Number(paliersSautesRaw);
 		const pourcentageRaw = data.get('pourcentage_reduction')?.toString().trim() || '';
 		const pourcentageReduction = pourcentageRaw === '' ? null : Number(pourcentageRaw);
 		const produitOffertRaw = data.get('numero_produit_offert')?.toString() || '';
 		const numeroProduitOffert = produitOffertRaw === '' ? null : Number(produitOffertRaw);
 		const quantiteRaw = data.get('quantite_offerte')?.toString().trim() || '';
 		const quantiteOfferte = quantiteRaw === '' ? null : Number(quantiteRaw);
-		const typesOffre = ['SAUT_PALIER', 'POURCENTAGE_COMMANDE', 'PRODUIT_OFFERT'];
+		const typesOffre = [
+			'SAUT_PALIER',
+			'SAUT_PALIER_CONDITIONNEL',
+			'POURCENTAGE_COMMANDE',
+			'PRODUIT_OFFERT'
+		];
 
 		if (!/^[A-Z0-9][A-Z0-9_-]{0,49}$/.test(code)) {
 			return fail(400, {
@@ -96,6 +106,19 @@ export const actions = {
 			return fail(400, {
 				codeSuccess: false,
 				codeError: 'Sélectionnez un produit et une quantité offerte valides.'
+			});
+		}
+		if (
+			typeOffre === 'SAUT_PALIER_CONDITIONNEL' &&
+			(!Number.isInteger(seuilBouteilles) ||
+				seuilBouteilles < 1 ||
+				!Number.isInteger(nombrePaliersSautes) ||
+				nombrePaliersSautes < 1 ||
+				nombrePaliersSautes > 3)
+		) {
+			return fail(400, {
+				codeSuccess: false,
+				codeError: 'Saisissez un seuil de bouteilles positif et entre 1 et 3 paliers sautés.'
 			});
 		}
 		if (!dateDebut || !dateFin || !Number.isFinite(Date.parse(dateDebut)) || !Number.isFinite(Date.parse(dateFin))) {
@@ -133,12 +156,15 @@ export const actions = {
 
 			await sql`
 				INSERT INTO code_promo (
-					code, type_offre, pourcentage_reduction, numero_produit_offert,
+					code, type_offre, pourcentage_reduction, seuil_bouteilles,
+					nombre_paliers_sautes, numero_produit_offert,
 					quantite_offerte, date_debut, date_fin, actif, limite_utilisations
 				)
 				VALUES (
 					${code}, ${typeOffre},
 					${typeOffre === 'POURCENTAGE_COMMANDE' ? pourcentageReduction : null},
+					${typeOffre === 'SAUT_PALIER_CONDITIONNEL' ? seuilBouteilles : null},
+					${typeOffre === 'SAUT_PALIER_CONDITIONNEL' ? nombrePaliersSautes : null},
 					${typeOffre === 'PRODUIT_OFFERT' ? numeroProduitOffert : null},
 					${typeOffre === 'PRODUIT_OFFERT' ? quantiteOfferte : null},
 					${dateDebut}, ${dateFin}, ${actif}, ${limiteUtilisations}

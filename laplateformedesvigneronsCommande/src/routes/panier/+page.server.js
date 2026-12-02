@@ -5,12 +5,17 @@ import { nouvelleCommande } from '$lib/server/email';
 import { calculerFraisLivraison } from '$lib/utils/frais.js';
 import { CodeTarif, ID_PRODUIT_SAUT_PALIER, PALIERS_QUANTITE } from '$lib/constants';
 import { dev } from '$app/environment';
+import {
+    getGroupesTarifDegressif,
+    getPalierTarif
+} from '$lib/server/tarifDegressif.js';
 
 const CODE_PROMO_COOKIE = 'code_promo';
 
 async function trouverCodePromoActif(code) {
     const [promo] = await sql`
         SELECT cp.id, cp.code, cp.type_offre, cp.pourcentage_reduction,
+               cp.seuil_bouteilles, cp.nombre_paliers_sautes,
                cp.numero_produit_offert, cp.quantite_offerte,
                p.nom AS produit_offert_nom, p.image_url AS produit_offert_image,
                p.eligible_tarif_degressif AS produit_offert_eligible_tarif_degressif
@@ -41,30 +46,78 @@ function definirCodePromoCookie(cookies, code) {
     });
 }
 
-function obtenirPalier(totalEligibleQty, sautPalier) {
-    let tier = 1;
-    if (totalEligibleQty >= 360) tier = 4;
-    else if (totalEligibleQty >= 150) tier = 3;
-    else if (totalEligibleQty >= 90) tier = 2;
-    else if (totalEligibleQty >= 36) tier = 1;
-
-    return sautPalier ? Math.min(tier + 1, 4) : tier;
+function obtenirPalier(totalEligibleQty, nombrePaliersSautes) {
+    const tier = getPalierTarif(totalEligibleQty);
+    return Math.min(tier + nombrePaliersSautes, PALIERS_QUANTITE.length);
 }
 
-async function recalculerPrixPanier(userId, cartItems, tauxRemise, sautPalier, quantiteEligibleOfferte) {
-    const totalEligibleQty = cartItems.reduce((acc, item) => {
-        let extra = 0;
-        const seuil = Number(item.seuil_achat) || 0;
-        if (item.type_promo === 'LOT_OFFERT' && seuil > 0 && item.quantite >= seuil) {
-            const multiplicateur = Math.floor(item.quantite / seuil);
-            extra = (Number(item.quantite_offerte) || 0) * multiplicateur;
+function compterQuantitesPalier(cartItems, produitOffert = null) {
+    let quantiteEligible = 0;
+    const quantitesParCategorie = new Map();
+    const ajouterQuantite = (groupe, quantite) => {
+        if (groupe?.categorie_palier_exclue !== null && groupe?.categorie_palier_exclue !== undefined) {
+            const categorie = Number(groupe.categorie_palier_exclue);
+            quantitesParCategorie.set(categorie, (quantitesParCategorie.get(categorie) || 0) + quantite);
+        } else if (groupe?.eligible_tarif_degressif) {
+            quantiteEligible += quantite;
         }
-        return item.eligible_tarif_degressif ? acc + item.quantite + extra : acc;
-    }, quantiteEligibleOfferte);
-
-    const tier = obtenirPalier(totalEligibleQty, sautPalier);
+    };
 
     for (const item of cartItems) {
+        const quantite = Number(item.quantite) || 0;
+        const seuil = Number(item.seuil_achat) || 0;
+        const quantiteOfferte =
+            item.type_promo === 'LOT_OFFERT' && seuil > 0
+                ? Math.floor(quantite / seuil) * (Number(item.quantite_offerte) || 0)
+                : 0;
+        ajouterQuantite(item, quantite + quantiteOfferte);
+    }
+
+    if (produitOffert) {
+        ajouterQuantite(produitOffert, Number(produitOffert.quantite) || 0);
+    }
+
+    return { quantiteEligible, quantitesParCategorie };
+}
+
+function getNombreSautsCodePromo(promo, quantiteEligible) {
+    if (promo?.type_offre === 'SAUT_PALIER') return 1;
+    if (
+        promo?.type_offre === 'SAUT_PALIER_CONDITIONNEL' &&
+        quantiteEligible >= Number(promo.seuil_bouteilles)
+    ) {
+        return Number(promo.nombre_paliers_sautes) || 0;
+    }
+    return 0;
+}
+
+function getNombreSautsPalier(sautPalierAuto, promo, quantiteEligible) {
+    return Math.max(
+        sautPalierAuto ? 1 : 0,
+        getNombreSautsCodePromo(promo, quantiteEligible)
+    );
+}
+
+async function recalculerPrixPanier(
+    userId,
+    cartItems,
+    tauxRemise,
+    nombrePaliersSautes,
+    produitOffert
+) {
+    const quantitesPalier = compterQuantitesPalier(cartItems, produitOffert);
+    const tierEligible = obtenirPalier(
+        quantitesPalier.quantiteEligible,
+        quantitesPalier.quantiteEligible > 0 ? nombrePaliersSautes : 0
+    );
+
+    for (const item of cartItems) {
+        const tier = item.categorie_palier_exclue !== null
+            ? obtenirPalier(
+                quantitesPalier.quantitesParCategorie.get(Number(item.categorie_palier_exclue)) || 0,
+                0
+            )
+            : tierEligible;
         const prefix = item.code_tarif === CodeTarif.REVENDEURS_FRANCO ? 'tarif_rev_' : 'tarif_pro_';
         const prixDuPalier = Number(item[prefix + tier]);
         let prixFinalUnitaire = prixDuPalier;
@@ -136,15 +189,44 @@ export async function load({ locals, cookies }) {
         }
     }
 
-    const sautPalier = Boolean(client?.saut_palier_auto) || promoActive?.type_offre === 'SAUT_PALIER';
-    const quantiteEligibleOfferte =
-        promoActive?.type_offre === 'PRODUIT_OFFERT' &&
-        promoActive.produit_offert_eligible_tarif_degressif
-            ? Number(promoActive.quantite_offerte) || 0
-            : 0;
+    const groupesTarifProduits = await getGroupesTarifDegressif([
+        ...items.map((item) => item.numero_produit),
+        ...(promoActive?.type_offre === 'PRODUIT_OFFERT' ? [promoActive.numero_produit_offert] : [])
+    ]);
+    for (const item of items) {
+        const groupe = groupesTarifProduits.get(Number(item.numero_produit));
+        item.eligible_tarif_degressif = groupe?.eligible === true;
+        item.categorie_palier_exclue = groupe?.categorieExclue ?? null;
+    }
+    if (promoActive?.type_offre === 'PRODUIT_OFFERT') {
+        const groupe = groupesTarifProduits.get(Number(promoActive.numero_produit_offert));
+        promoActive.produit_offert_eligible_tarif_degressif =
+            groupe?.eligible === true;
+        promoActive.produit_offert_categorie_palier_exclue = groupe?.categorieExclue ?? null;
+    }
+
+    const produitOffert = promoActive?.type_offre === 'PRODUIT_OFFERT'
+        ? {
+            eligible_tarif_degressif: promoActive.produit_offert_eligible_tarif_degressif,
+            categorie_palier_exclue: promoActive.produit_offert_categorie_palier_exclue,
+            quantite: Number(promoActive.quantite_offerte) || 0
+        }
+        : null;
+    const quantitesPalier = compterQuantitesPalier(items, produitOffert);
+    const nombrePaliersSautes = getNombreSautsPalier(
+        Boolean(client?.saut_palier_auto),
+        promoActive,
+        quantitesPalier.quantiteEligible
+    );
 
     if (items.length > 0) {
-        await recalculerPrixPanier(userId, items, tauxRemise, sautPalier, quantiteEligibleOfferte);
+        await recalculerPrixPanier(
+            userId,
+            items,
+            tauxRemise,
+            nombrePaliersSautes,
+            produitOffert
+        );
     }
 
     const updatedItems = await sql`
@@ -184,6 +266,12 @@ export async function load({ locals, cookies }) {
              lp.id_ligne ASC
     `;
 
+    for (const item of updatedItems) {
+        const groupe = groupesTarifProduits.get(Number(item.numero_produit));
+        item.eligible_tarif_degressif = groupe?.eligible === true;
+        item.categorie_palier_exclue = groupe?.categorieExclue ?? null;
+    }
+
     let itemsAffiches = [];
     for (const item of updatedItems) {
         itemsAffiches.push({
@@ -212,13 +300,32 @@ export async function load({ locals, cookies }) {
                     montant_remise_unitaire: 0,
                     prix_unitaire_ht_final: 0,
                     is_promo_line: true,
-                    eligible_tarif_degressif: item.eligible_tarif_degressif
+                    eligible_tarif_degressif: item.eligible_tarif_degressif,
+                    categorie_palier_exclue: item.categorie_palier_exclue
                 });
             }
         }
     }
 
-    return { items: itemsAffiches, promoActive, promoError };
+    const [codePromoDisponible] = await sql`
+        SELECT EXISTS (
+            SELECT 1
+            FROM code_promo
+            WHERE actif = TRUE
+              AND NOW() BETWEEN date_debut AND date_fin
+              AND (
+                  limite_utilisations IS NULL
+                  OR COALESCE(nb_utilisations, 0) < limite_utilisations
+              )
+        ) AS disponible
+    `;
+
+    return {
+        items: itemsAffiches,
+        promoActive,
+        promoError,
+        afficherChampCodePromo: Boolean(promoActive || codePromoCookie || codePromoDisponible?.disponible)
+    };
 }
 
 /** @type {import('./$types').Actions} */
@@ -324,6 +431,8 @@ export const actions = {
             let promoSuccess = `Code ${promo.code} appliqué.`;
             if (promo.type_offre === 'SAUT_PALIER') {
                 promoSuccess = `Code ${promo.code} appliqué : saut de palier activé.`;
+            } else if (promo.type_offre === 'SAUT_PALIER_CONDITIONNEL') {
+                promoSuccess = `Code ${promo.code} appliqué : ${promo.nombre_paliers_sautes} palier(s) seront sautés dès ${promo.seuil_bouteilles} bouteilles éligibles.`;
             } else if (promo.type_offre === 'POURCENTAGE_COMMANDE') {
                 promoSuccess = `Code ${promo.code} appliqué : ${promo.pourcentage_reduction}% de remise sur le total HT des produits.`;
             } else if (promo.type_offre === 'PRODUIT_OFFERT') {
@@ -405,8 +514,6 @@ export const actions = {
                 WHERE id_utilisateur = ${user.id}
             `;
             const codeTarif = client?.code_tarif || CodeTarif.PRO_FRANCO;
-            const sautePalierDemande =
-                Boolean(client?.saut_palier_auto) || promoActive?.type_offre === 'SAUT_PALIER';
 
             let produitOffert = null;
             if (promoActive?.type_offre === 'PRODUIT_OFFERT') {
@@ -421,25 +528,46 @@ export const actions = {
                 }
             }
 
-            let totalEligibleQty = 0;
+            const groupesTarifProduits = await getGroupesTarifDegressif([
+                ...cartItems.map((item) => item.numero_produit),
+                ...(produitOffert ? [produitOffert.numero_produit] : [])
+            ]);
             for (const item of cartItems) {
-                if (!item.eligible_tarif_degressif) continue;
-                totalEligibleQty += Number(item.quantite) || 0;
-                const seuil = Number(item.seuil_achat) || 0;
-                if (item.type_promo === 'LOT_OFFERT' && seuil > 0) {
-                    totalEligibleQty +=
-                        Math.floor(Number(item.quantite) / seuil) * (Number(item.quantite_offerte) || 0);
-                }
+                const groupe = groupesTarifProduits.get(Number(item.numero_produit));
+                item.eligible_tarif_degressif = groupe?.eligible === true;
+                item.categorie_palier_exclue = groupe?.categorieExclue ?? null;
             }
-            if (produitOffert?.eligible_tarif_degressif) {
-                totalEligibleQty += Number(promoActive.quantite_offerte) || 0;
+            if (produitOffert) {
+                const groupeOffert = groupesTarifProduits.get(Number(produitOffert.numero_produit));
+                produitOffert.eligible_tarif_degressif = groupeOffert?.eligible === true;
+                produitOffert.categorie_palier_exclue = groupeOffert?.categorieExclue ?? null;
+                produitOffert.quantite = Number(promoActive.quantite_offerte) || 0;
             }
 
-            const palierBase = obtenirPalier(totalEligibleQty, false);
-            const tier = obtenirPalier(totalEligibleQty, sautePalierDemande);
-            const sautPalierApplique = tier > palierBase;
+            const quantitesPalier = compterQuantitesPalier(cartItems, produitOffert);
+            if (
+                promoActive?.type_offre === 'SAUT_PALIER_CONDITIONNEL' &&
+                quantitesPalier.quantiteEligible < Number(promoActive.seuil_bouteilles)
+            ) {
+                return fail(400, {
+                    message: `Ce code exige au moins ${promoActive.seuil_bouteilles} bouteilles éligibles hors catégories exclues.`
+                });
+            }
+
+            const nombrePaliersSautes = getNombreSautsPalier(
+                Boolean(client?.saut_palier_auto),
+                promoActive,
+                quantitesPalier.quantiteEligible
+            );
+            const palierBase = obtenirPalier(quantitesPalier.quantiteEligible, 0);
+            const tier = obtenirPalier(
+                quantitesPalier.quantiteEligible,
+                quantitesPalier.quantiteEligible > 0 ? nombrePaliersSautes : 0
+            );
+            const sautPalierApplique =
+                quantitesPalier.quantiteEligible > 0 && tier > palierBase;
             const quantiteDecalage = sautPalierApplique
-                ? Math.max(0, PALIERS_QUANTITE[tier - 1] - totalEligibleQty)
+                ? Math.max(0, PALIERS_QUANTITE[tier - 1] - quantitesPalier.quantiteEligible)
                 : 0;
             let produitSautPalier = null;
             if (quantiteDecalage > 0) {
@@ -464,9 +592,15 @@ export const actions = {
             let totalBouteillesPourLivraison = 0;
 
             for (const item of cartItems) {
+                const tierProduit = item.categorie_palier_exclue !== null
+                    ? obtenirPalier(
+                        quantitesPalier.quantitesParCategorie.get(item.categorie_palier_exclue) || 0,
+                        0
+                    )
+                    : tier;
                 const quantite = Number(item.quantite) || 0;
                 totalBouteillesPourLivraison += quantite;
-                const prixDuPalier = Number(item[prefix + tier]) || 0;
+                const prixDuPalier = Number(item[prefix + tierProduit]) || 0;
                 let prixFinalUnitaire = prixDuPalier;
 
                 if (item.type_promo === 'POURCENTAGE') {

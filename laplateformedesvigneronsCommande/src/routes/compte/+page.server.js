@@ -2,6 +2,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import sql from '$lib/server/db';
 import bcrypt from 'bcrypt';
 import { requestPasswordReset } from '$lib/server/auth';
+import { ID_PRODUIT_SAUT_PALIER } from '$lib/constants.js';
 
 export async function load({ locals, url }) {
     if (!locals.user) {
@@ -43,6 +44,7 @@ export async function load({ locals, url }) {
     JOIN ligne_commande lc ON p.numero_produit = lc.numero_produit
     JOIN commande c ON lc.numero_commande = c.numero_commande
     WHERE c.id_client = ${locals.user.id}
+      AND p.numero_produit <> ${ID_PRODUIT_SAUT_PALIER}
     GROUP BY 
         p.numero_produit, 
         p.nom, 

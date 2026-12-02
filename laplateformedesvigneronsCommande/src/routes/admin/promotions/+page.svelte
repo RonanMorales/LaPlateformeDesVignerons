@@ -271,6 +271,10 @@
 					Créez des codes de saut de palier, de remise en pourcentage ou de produit offert. La remise
 					en pourcentage se cumule aux promotions produit et remises client, hors livraison.
 				</p>
+				<p class="mt-1 text-xs text-base-content/50">
+					Le champ code promo apparaît côté client lorsqu’au moins un code est actif, dans ses dates
+					de validité et avec des utilisations restantes. Désactivez tous les codes pour le masquer.
+				</p>
 			</div>
 
 			<div class="grid grid-cols-1 gap-8 lg:grid-cols-3">
@@ -314,10 +318,48 @@
 							class="select select-bordered w-full rounded-xl"
 						>
 							<option value="SAUT_PALIER">Saut de palier</option>
+							<option value="SAUT_PALIER_CONDITIONNEL">Saut de palier conditionnel</option>
 							<option value="POURCENTAGE_COMMANDE">Remise sur la commande (%)</option>
 							<option value="PRODUIT_OFFERT">Produit offert</option>
 						</select>
 					</div>
+
+					{#if typeCodePromo === 'SAUT_PALIER_CONDITIONNEL'}
+						<div class="form-control">
+							<label class="label text-sm font-semibold text-gray-700" for="seuil_bouteilles_code_promo">
+								Seuil de bouteilles éligibles
+							</label>
+							<input
+								id="seuil_bouteilles_code_promo"
+								name="seuil_bouteilles"
+								type="number"
+								min="1"
+								step="1"
+								required
+								placeholder="Ex. 60"
+								class="input input-bordered w-full rounded-xl"
+							/>
+						</div>
+						<div class="form-control">
+							<label class="label text-sm font-semibold text-gray-700" for="nombre_paliers_sautes">
+								Nombre de paliers sautés
+							</label>
+							<input
+								id="nombre_paliers_sautes"
+								name="nombre_paliers_sautes"
+								type="number"
+								min="1"
+								max="3"
+								step="1"
+								required
+								placeholder="Ex. 3 pour débloquer le palier 360"
+								class="input input-bordered w-full rounded-xl"
+							/>
+							<p class="mt-1 text-xs text-gray-500">
+								Le saut s’applique aux produits hors catégories exclues, à partir du seuil indiqué.
+							</p>
+						</div>
+					{/if}
 
 					{#if typeCodePromo === 'POURCENTAGE_COMMANDE'}
 						<div class="form-control">
@@ -461,6 +503,8 @@
 										<td class="text-sm">
 											{#if codePromo.type_offre === 'SAUT_PALIER'}
 												Saut de palier
+											{:else if codePromo.type_offre === 'SAUT_PALIER_CONDITIONNEL'}
+												{codePromo.seuil_bouteilles} bouteilles → saut de {codePromo.nombre_paliers_sautes} palier(s)
 											{:else if codePromo.type_offre === 'POURCENTAGE_COMMANDE'}
 												-{codePromo.pourcentage_reduction}% sur le total HT
 											{:else if codePromo.type_offre === 'PRODUIT_OFFERT'}
